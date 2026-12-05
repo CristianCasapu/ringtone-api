@@ -26,7 +26,7 @@
 ## Excepții
 | Componentă | Licență | De ce | Decizia |
 |---|---|---|---|
-| ffmpeg (pachetul Debian) | GPL-2.0-or-later | Program separat, nemodificat, apelat ca proces (agregare, nu legare). Sursa e disponibilă din Debian. Alternativa e un build LGPL static. | de aprobat de proprietar la publicare |
+| ffmpeg (pachetul Debian) | GPL-2.0-or-later | Program separat, nemodificat, apelat ca proces (agregare, nu legare). Sursa e disponibilă din Debian. Alternativa e un build LGPL static. | aprobată de proprietar, 2026-12-05 (D-0008) |
 
 ## Excluse
 - `mutagen` (GPL-2.0-or-later), adus de `yt-dlp[default]`: eliminat; dependențele yt-dlp sunt declarate explicit, fără extra `default`.

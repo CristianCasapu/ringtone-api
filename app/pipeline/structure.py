@@ -12,6 +12,7 @@ from app.models import SectionKind
 HOP = 2048  # ~93 ms at 22.05 kHz
 SECONDS_PER_SEGMENT = 20.0
 MIN_K, MAX_K = 4, 16
+GROUP_DISTANCE = 0.25  # cosine distance under which two segments count as the same material
 
 
 @dataclass
@@ -20,6 +21,7 @@ class AudioSegment:
     end: float
     label: SectionKind | None
     score: float
+    group: int | None = None  # segments with the same group sound alike (repetition)
 
 
 def analyze_structure(wav: Path, duration: float, threads: int) -> list[AudioSegment]:
@@ -39,6 +41,30 @@ def analyze_structure(wav: Path, duration: float, threads: int) -> list[AudioSeg
         k = int(np.clip(round(duration / SECONDS_PER_SEGMENT), MIN_K, MAX_K))
         frames = librosa.segment.agglomerative(feats, min(k, max(n - 1, 1)))
         times = librosa.frames_to_time(frames, sr=sr, hop_length=HOP)
+    fps = sr / HOP
     cuts = sorted({round(float(t), 2) for t in times if 0.5 < t < duration - 0.5})
     edges = [0.0, *cuts, float(duration)]
-    return [AudioSegment(a, b, None, 0.5) for a, b in zip(edges, edges[1:], strict=False) if b > a]
+    segs = [AudioSegment(a, b, None, 0.5) for a, b in zip(edges, edges[1:], strict=False) if b > a]
+    _assign_groups(segs, feats, fps)
+    return segs
+
+
+def _assign_groups(segs: list[AudioSegment], feats, fps: float) -> None:
+    import numpy as np
+    from sklearn.cluster import AgglomerativeClustering
+
+    means = []
+    for s in segs:
+        a, b = int(s.start * fps), max(int(s.end * fps), int(s.start * fps) + 1)
+        means.append(feats[:, a:b].mean(axis=1))
+    if len(means) < 2:
+        for s in segs:
+            s.group = 0
+        return
+    x = np.array(means)
+    x = x / (np.linalg.norm(x, axis=1, keepdims=True) + 1e-9)
+    labels = AgglomerativeClustering(
+        n_clusters=None, metric="cosine", linkage="average", distance_threshold=GROUP_DISTANCE
+    ).fit_predict(x)
+    for s, g in zip(segs, labels, strict=True):
+        s.group = int(g)

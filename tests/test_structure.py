@@ -38,3 +38,15 @@ def test_segments_cover_without_gaps(abab_wav):
     for a, b in zip(segs, segs[1:], strict=False):
         assert a.end == b.start and a.start < a.end
     assert all(s.label is None and s.score == 0.5 for s in segs)
+
+
+@pytest.mark.slow
+def test_similar_segments_share_group(abab_wav):
+    segs = analyze_structure(abab_wav, 32.0, threads=4)
+
+    def at(t):
+        return next(s for s in segs if s.start <= t < s.end).group
+
+    assert at(4) == at(20)
+    assert at(12) == at(28)
+    assert at(4) != at(12)

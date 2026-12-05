@@ -71,3 +71,30 @@ def test_split_title():
     assert split_title("Artist – Song (Official Video)") == ("Artist", "Song")
     assert split_title("Artist - Song ft. Other [Lyrics]") == ("Artist", "Song")
     assert split_title("Just A Title") == (None, "Just A Title")
+
+
+@respx.mock
+async def test_lazy_subtitles_only_when_lrclib_misses():
+    respx.get(f"{URL}/api/get").respond(200, json={"duration": 200, "syncedLyrics": LRC})
+    called = []
+
+    async def subs():
+        called.append(1)
+        return None
+
+    async with httpx.AsyncClient() as c:
+        ly = await fetch_lyrics(meta(artist="Artist", track="Song"), subs, c, URL)
+    assert ly.source == "lrclib" and called == []
+
+
+@respx.mock
+async def test_lazy_vtt_subtitles():
+    respx.get(f"{URL}/api/get").respond(404)
+    respx.get(f"{URL}/api/search").respond(200, json=[])
+
+    async def subs():
+        return "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nhey there\n"
+
+    async with httpx.AsyncClient() as c:
+        ly = await fetch_lyrics(meta(), subs, c, URL)
+    assert ly.source == "youtube_subs" and ly.lines[0].text == "hey there"

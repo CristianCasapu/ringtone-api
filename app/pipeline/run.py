@@ -14,7 +14,7 @@ from app.errors import ApiError, ErrorCode
 from app.i18n import t
 from app.models import ErrorBody, Job
 from app.pipeline.audio import probe_duration, to_analysis_wav, to_listen_m4a
-from app.pipeline.download import download
+from app.pipeline.download import download, fetch_subtitles
 from app.pipeline.fusion import fuse
 from app.pipeline.lyrics import fetch_lyrics
 from app.store import JobStore
@@ -90,7 +90,12 @@ async def run_job(
         meta = res.meta.model_copy(update={"duration": round(duration, 3)})
         update(status="lyrics", progress=45, meta=meta)
 
-        lyrics = await fetch_lyrics(meta, res.subtitles, http, settings.LRCLIB_URL)
+        async def subtitles():
+            return await asyncio.to_thread(fetch_subtitles, meta.video_id, d)
+
+        lyrics = await fetch_lyrics(meta, subtitles, http, settings.LRCLIB_URL)
+        for f in d.glob("subs.*"):
+            f.unlink(missing_ok=True)
         update(status="analyzing", progress=55, lyrics=lyrics)
 
         wav = await asyncio.to_thread(to_analysis_wav, res.path, d / "analysis.wav")

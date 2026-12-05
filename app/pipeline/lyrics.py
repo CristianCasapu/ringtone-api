@@ -1,13 +1,15 @@
 """Lyrics lookup: LRCLIB (duration-checked), then YouTube subtitles, then none."""
 
+import inspect
 import logging
 import re
+from collections.abc import Awaitable, Callable
 
 import httpx
 
 import app
 from app.models import Lyrics, Meta
-from app.pipeline.lrc import parse_json3, parse_lrc
+from app.pipeline.lrc import parse_json3, parse_lrc, parse_vtt
 
 log = logging.getLogger(__name__)
 DURATION_TOLERANCE = 2.0
@@ -58,9 +60,16 @@ async def _lrclib(meta: Meta, client: httpx.AsyncClient, base: str) -> str | Non
     return None
 
 
+Subtitles = dict | str | None
+
+
 async def fetch_lyrics(
-    meta: Meta, subtitles: dict | None, client: httpx.AsyncClient, lrclib_url: str
+    meta: Meta,
+    subtitles: Subtitles | Callable[[], Awaitable[Subtitles]],
+    client: httpx.AsyncClient,
+    lrclib_url: str,
 ) -> Lyrics:
+    """`subtitles` may be a coroutine function: it is only called when LRCLIB has nothing."""
     try:
         lrc = await _lrclib(meta, client, lrclib_url.rstrip("/"))
     except (httpx.HTTPError, ValueError) as e:
@@ -70,8 +79,15 @@ async def fetch_lyrics(
         lines = parse_lrc(lrc, meta.duration)
         if lines:
             return Lyrics(source="lrclib", synced=True, lines=lines)
+    if callable(subtitles):
+        subtitles = subtitles()
+        if inspect.isawaitable(subtitles):
+            subtitles = await subtitles
     if subtitles:
-        lines = parse_json3(subtitles, meta.duration)
+        if isinstance(subtitles, str):
+            lines = parse_vtt(subtitles, meta.duration)
+        else:
+            lines = parse_json3(subtitles, meta.duration)
         if lines:
             return Lyrics(source="youtube_subs", synced=True, lines=lines)
     return Lyrics(source="none", synced=False, lines=[])

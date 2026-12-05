@@ -175,3 +175,14 @@ def test_jobs_rate_limit(client, auth, submitted, settings):
         client.post("/api/v1/jobs", json={"query": f"song {i}"}, headers=auth).status_code for i in range(3)
     ]
     assert codes == [202, 202, 429]
+
+
+def test_ringtone_filename_from_title(client, auth, done_job):
+    store = client.app.state.store
+    job = store.get(done_job)
+    meta = job.meta.model_copy(
+        update={"artist": None, "track": None, "title": "Adele – Someone Like You (Lyrics)"}
+    )
+    store.save(job.model_copy(update={"meta": meta}))
+    r = client.post(f"/api/v1/jobs/{done_job}/ringtone", json={"start": 1, "end": 4}, headers=auth)
+    assert "Adele%20-%20Someone%20Like%20You%20%28ringtone%29.m4a" in r.headers["content-disposition"]

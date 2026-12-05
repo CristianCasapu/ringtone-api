@@ -152,3 +152,14 @@ def test_long_instrumental_gap():
     out = fuse(lines, segs([], 60), [], 60.0, "ro")
     assert "instrumental" in [s.kind for s in out]
     check_invariants(out, 60.0)
+
+
+def test_consecutive_bridges_merge():
+    lines = (
+        block(["v one", "v two"], 10) + block(CHORUS, 22)
+        + block(["w three", "w four"], 40) + block(CHORUS, 52)
+        + block(["bridge part one here", "first half"], 70) + block(["totally new words", "second half"], 82)
+        + block(CHORUS, 94)
+    )  # fmt: skip
+    out = fuse(lines, segs([10, 22, 40, 52, 70, 82, 94, 109], 115), [], 115.0, "ro")
+    assert [s.kind for s in out].count("bridge") == 1

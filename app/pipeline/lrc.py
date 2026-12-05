@@ -51,3 +51,30 @@ def parse_json3(data: dict, duration: float) -> list[LyricLine]:
         end = min(start + ev.get("dDurationMs", 0) / 1000, duration)
         out.append(LyricLine(start=start, end=end, text=text))
     return out
+
+
+_VTT_TIME = re.compile(r"(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})\s+-->\s+(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})")
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def _vtt_sec(h, m, s, ms) -> float:
+    return int(h or 0) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000
+
+
+def parse_vtt(text: str, duration: float) -> list[LyricLine]:
+    """WebVTT cues → lines; drops tags, [Music]/♪ and YouTube's repeated rolling cues."""
+    out: list[LyricLine] = []
+    for block in re.split(r"\n\s*\n", text.replace("\r", "")):
+        rows = block.strip().split("\n")
+        idx = next((i for i, r in enumerate(rows) if _VTT_TIME.search(r)), None)
+        if idx is None:
+            continue
+        g = _VTT_TIME.search(rows[idx]).groups()
+        start, end = _vtt_sec(*g[:4]), _vtt_sec(*g[4:])
+        body = " ".join(_NOISE.sub(" ", _TAGS.sub("", " ".join(rows[idx + 1 :]))).split())
+        if not body or start >= duration or end - start < 0.05:
+            continue
+        if out and out[-1].text == body:
+            continue
+        out.append(LyricLine(start=start, end=min(end, duration), text=body))
+    return out

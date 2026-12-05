@@ -23,7 +23,7 @@ def env(tmp_path, monkeypatch, settings, tone_file):
         dst = workdir / "source.m4a"
         shutil.copy(tone_file, dst)
         meta = Meta(title="Artist - Song", duration=22, video_id=VID, source_url="u")
-        return DownloadResult(path=dst, meta=meta, subtitles=None)
+        return DownloadResult(path=dst, meta=meta)
 
     lyrics = Lyrics(
         source="lrclib",

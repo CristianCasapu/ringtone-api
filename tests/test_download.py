@@ -90,7 +90,7 @@ def test_download_maps_meta(fake, tmp_path):
     assert r.path.exists() and r.path.name == "source.webm"
     assert r.meta.video_id == VID and r.meta.artist == "Artist" and r.meta.track == "Song"
     assert r.meta.duration == 212.0
-    assert r.subtitles == {"events": []}
+    assert not fake.last_opts.get("writesubtitles") and not fake.last_opts.get("writeautomaticsub")
     assert seen and all(5 <= p <= 40 for p in seen)
     assert fake.last_opts["format"] == "bestaudio/best" and fake.last_opts["noplaylist"]
 
@@ -120,3 +120,27 @@ def test_too_long(fake, tmp_path):
     with pytest.raises(ApiError) as e:
         dl.download(f"https://youtu.be/{VID}", tmp_path, lambda p: None, max_minutes=15)
     assert e.value.code == "TOO_LONG" and e.value.status == 422
+
+
+class FakeSubsYDL(FakeYDL):
+    def extract_info(self, target, download=False):
+        if self.error:
+            raise self.error
+        outdir = self.opts["outtmpl"]["default"].rsplit("/", 1)[0]
+        path = f"{outdir}/subs.en.vtt"
+        with open(path, "w") as f:
+            f.write("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nhello\n")
+        return {"requested_subtitles": {"en": {"filepath": path, "ext": "vtt"}}}
+
+
+def test_fetch_subtitles_vtt(monkeypatch, tmp_path):
+    FakeSubsYDL.error = None
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", FakeSubsYDL)
+    assert dl.fetch_subtitles(VID, tmp_path).startswith("WEBVTT")
+    assert FakeSubsYDL.last_opts["skip_download"] is True
+
+
+def test_fetch_subtitles_error_is_none(monkeypatch, tmp_path):
+    FakeSubsYDL.error = yt_dlp.utils.DownloadError("HTTP Error 429: Too Many Requests")
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", FakeSubsYDL)
+    assert dl.fetch_subtitles(VID, tmp_path) is None

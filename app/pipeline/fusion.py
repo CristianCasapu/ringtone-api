@@ -157,7 +157,12 @@ def _from_lyrics(lines: list[LyricLine], segments: list[AudioSegment], duration:
     kinds = _label_blocks(blocks, lines, segments)
     secs: list[_Sec] = []
     for b, k in zip(blocks, kinds, strict=True):
-        if secs and secs[-1].kind == k == "verse" and lines[b[0]].start - secs[-1].end < MIN_INSTR:
+        if (
+            secs
+            and secs[-1].kind == k
+            and k in ("verse", "bridge")
+            and lines[b[0]].start - secs[-1].end < MIN_INSTR
+        ):
             secs[-1].end = lines[b[-1]].end
             secs[-1].line_ids += b
             continue

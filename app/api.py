@@ -15,6 +15,7 @@ from app.models import Job, JobCreate, RingtoneRequest
 from app.pipeline.audio import cut
 from app.pipeline.download import parse_query
 from app.pipeline.fusion import label_sections
+from app.pipeline.lyrics import split_title
 from app.store import ACTIVE
 
 public = APIRouter(prefix="/api/v1")
@@ -93,7 +94,13 @@ def get_waveform(job_id: str, request: Request) -> JSONResponse:
 
 def _filename(job: Job, fmt: str) -> str:
     m = job.meta
-    name = f"{m.artist} - {m.track or m.title}" if m and m.artist else (m.title if m else "ringtone")
+    if m and m.artist:
+        name = f"{m.artist} - {m.track or m.title}"
+    elif m:
+        artist, track = split_title(m.title)
+        name = f"{artist} - {track}" if artist else track
+    else:
+        name = "ringtone"
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name).strip()[:120] or "ringtone"
     return f"{name} (ringtone).{fmt}"
 

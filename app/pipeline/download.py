@@ -28,7 +28,6 @@ SUB_LANGS = ["ro", "en", "ro-orig", "en-orig"]
 class DownloadResult:
     path: Path
     meta: Meta
-    subtitles: dict | None
 
 
 def parse_query(q: str) -> tuple[Literal["url", "search"], str]:
@@ -46,16 +45,41 @@ def _reason(e: Exception) -> str:
     return msg[:160]
 
 
-def _pick_subtitles(info: dict) -> dict | None:
+def _read_subtitles(info: dict) -> dict | str | None:
+    """json3 → dict, anything else (vtt) → text."""
     subs = info.get("requested_subtitles") or {}
     for lang in [*SUB_LANGS, *subs.keys()]:
         path = (subs.get(lang) or {}).get("filepath")
-        if path and Path(path).is_file():
-            try:
-                return json.loads(Path(path).read_text())
-            except (OSError, ValueError):
-                log.warning("unreadable subtitles %s", path)
+        if not path or not Path(path).is_file():
+            continue
+        try:
+            text = Path(path).read_text()
+            return json.loads(text) if path.endswith(".json3") else text
+        except (OSError, ValueError):
+            log.warning("unreadable subtitles %s", path)
     return None
+
+
+def fetch_subtitles(video_id: str, workdir: Path) -> dict | str | None:
+    """Synced subtitles as a fallback for lyrics. Never raises: YouTube often answers 429 here."""
+    opts = {
+        "skip_download": True,
+        "writesubtitles": True,
+        "writeautomaticsub": True,
+        "subtitleslangs": SUB_LANGS,
+        "subtitlesformat": "json3/vtt/best",
+        "outtmpl": {"default": str(workdir / "subs.%(ext)s")},
+        "quiet": True,
+        "no_warnings": True,
+        "cachedir": False,
+    }
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=True)
+    except Exception as e:  # noqa: BLE001 - any failure just means "no subtitles"
+        log.warning("subtitles for %s unavailable: %s", video_id, _reason(e))
+        return None
+    return _read_subtitles(info or {})
 
 
 def download(
@@ -74,10 +98,6 @@ def download(
         "noplaylist": True,
         "outtmpl": {"default": str(workdir / "source.%(ext)s")},
         "max_filesize": MAX_FILESIZE,
-        "writesubtitles": True,
-        "writeautomaticsub": True,
-        "subtitleslangs": SUB_LANGS,
-        "subtitlesformat": "json3",
         "ignoreerrors": False,
         "quiet": True,
         "no_warnings": True,
@@ -111,4 +131,4 @@ def download(
         source_url=info.get("webpage_url") or target,
         thumbnail=info.get("thumbnail"),
     )
-    return DownloadResult(path=files[0], meta=meta, subtitles=_pick_subtitles(info))
+    return DownloadResult(path=files[0], meta=meta)

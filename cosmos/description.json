@@ -1,0 +1,9 @@
+{
+  "name": "Ringtone API",
+  "description": "Self-hosted API: download a song, get synced lyrics and its sections (intro, verse, chorus, outro) and cut ringtones.",
+  "longDescription": "<p>FastAPI + yt-dlp. Give it a YouTube link or \"artist - title\"; it returns synced lyrics (LRCLIB or YouTube subtitles), song sections detected from lyrics repetition and audio structure (librosa), a waveform, the full audio, and cuts ringtones (m4a/mp3/ogg) with fades. Token-protected. For personal use: you are responsible for what you download.</p>",
+  "tags": ["music", "ringtone", "yt-dlp", "api", "audio"],
+  "repository": "https://github.com/CristianCasapu/ringtone-api",
+  "image": "https://github.com/CristianCasapu/ringtone-api/pkgs/container/ringtone-api",
+  "supported_architectures": ["amd64", "arm64"]
+}

@@ -1,0 +1,22 @@
+services:
+  ringtone-api:
+    image: ghcr.io/cristiancasapu/ringtone-api:latest
+    container_name: ringapi
+    restart: unless-stopped
+    ports:
+      - "8790:8790"
+    env_file: .env            # API_TOKEN=... (min 24 chars), see .env.example
+    environment:
+      MAX_JOBS: "2"
+      ANALYSIS_THREADS: "12"
+      JOB_TTL_HOURS: "24"
+      MAX_STORAGE_GB: "20"
+      TZ: Europe/Bucharest
+    volumes:
+      - ringapi-data:/data
+    cpus: 12
+    mem_limit: 8g
+    labels:
+      ringapi: "1"
+volumes:
+  ringapi-data:

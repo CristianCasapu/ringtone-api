@@ -11,10 +11,18 @@ WORKDIR /srv
 
 FROM base AS dev
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project --group dev
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-install-project --group dev
 ENV HOME=/tmp
 
 FROM base AS runtime
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project --no-dev
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-install-project --no-dev
 COPY app ./app
+RUN useradd -r -u 1000 -m ringapi && mkdir -p /data && chown ringapi /data
+ENV DATA_DIR=/data APP_PORT=8790 NUMBA_CACHE_DIR=/tmp/numba HOME=/home/ringapi
+USER ringapi
+VOLUME /data
+EXPOSE 8790
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+  CMD python -c "import os,urllib.request;urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"APP_PORT\",\"8790\")}/api/v1/health',timeout=4)"
+CMD ["python", "-m", "app.main"]

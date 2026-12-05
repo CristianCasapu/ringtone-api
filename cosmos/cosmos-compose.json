@@ -1,0 +1,89 @@
+{
+  "cosmos-installer": {
+    "form": [
+      {
+        "name": "apiToken",
+        "label": "API token (required, at least 24 random characters)",
+        "initialValue": "",
+        "type": "text"
+      },
+      {
+        "name": "hostPort",
+        "label": "Host port",
+        "initialValue": "8790",
+        "type": "text"
+      },
+      {
+        "name": "maxJobs",
+        "label": "Max parallel jobs",
+        "initialValue": "2",
+        "type": "text"
+      },
+      {
+        "name": "analysisThreads",
+        "label": "CPU threads for audio analysis (total)",
+        "initialValue": "12",
+        "type": "text"
+      },
+      {
+        "name": "ttlHours",
+        "label": "Keep jobs for (hours)",
+        "initialValue": "24",
+        "type": "text"
+      },
+      {
+        "name": "maxStorageGb",
+        "label": "Max storage (GB)",
+        "initialValue": "20",
+        "type": "text"
+      }
+    ]
+  },
+  "minVersion": "0.10.0",
+  "services": {
+    "{ServiceName}": {
+      "image": "ghcr.io/cristiancasapu/ringtone-api:latest",
+      "container_name": "{ServiceName}",
+      "restart": "unless-stopped",
+      "ports": [
+        "{Context.hostPort}:8790"
+      ],
+      "environment": [
+        "API_TOKEN={Context.apiToken}",
+        "MAX_JOBS={Context.maxJobs}",
+        "ANALYSIS_THREADS={Context.analysisThreads}",
+        "JOB_TTL_HOURS={Context.ttlHours}",
+        "MAX_STORAGE_GB={Context.maxStorageGb}",
+        "TZ=auto"
+      ],
+      "cpus": 12,
+      "mem_limit": "8g",
+      "labels": {
+        "ringapi": "1",
+        "cosmos-auto-update": "true"
+      },
+      "volumes": [
+        {
+          "source": "{ServiceName}-data",
+          "target": "/data",
+          "type": "volume"
+        }
+      ],
+      "routes": [
+        {
+          "name": "{ServiceName}",
+          "description": "Ringtone API (HTTPS, optional: for access outside the LAN)",
+          "useHost": true,
+          "target": "http://{ServiceName}:8790",
+          "mode": "SERVAPP",
+          "Timeout": 600000,
+          "ThrottlePerMinute": 600,
+          "BlockCommonBots": true,
+          "SmartShield": {
+            "Enabled": true
+          }
+        }
+      ]
+    }
+  }
+}

@@ -144,3 +144,11 @@ def test_fetch_subtitles_error_is_none(monkeypatch, tmp_path):
     FakeSubsYDL.error = yt_dlp.utils.DownloadError("HTTP Error 429: Too Many Requests")
     monkeypatch.setattr(yt_dlp, "YoutubeDL", FakeSubsYDL)
     assert dl.fetch_subtitles(VID, tmp_path) is None
+
+
+@pytest.mark.parametrize("extra", [{"is_live": True}, {"live_status": "is_upcoming"}, {"duration": None}])
+def test_live_or_unknown_duration_rejected(fake, tmp_path, extra):
+    fake.info = {**INFO, **extra}
+    with pytest.raises(ApiError) as e:
+        dl.download(f"https://youtu.be/{VID}", tmp_path, lambda p: None)
+    assert e.value.code == "TOO_LONG"

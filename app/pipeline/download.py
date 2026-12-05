@@ -114,7 +114,8 @@ def download(
             if not info:
                 raise ApiError(ErrorCode.NO_AUDIO, 404)
             duration = float(info.get("duration") or 0)
-            if duration > max_minutes * 60:
+            live = info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming", "post_live")
+            if live or duration <= 0 or duration > max_minutes * 60:
                 raise ApiError(ErrorCode.TOO_LONG, 422, max=max_minutes * 60)
             info = ydl.process_ie_result(info, download=True)
     except (yt_dlp.utils.DownloadError, yt_dlp.utils.ExtractorError) as e:

@@ -1,0 +1,74 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+JobStatus = Literal["queued", "downloading", "lyrics", "analyzing", "done", "failed"]
+SectionKind = Literal["intro", "verse", "pre_chorus", "chorus", "bridge", "instrumental", "outro"]
+SectionSource = Literal["lyrics", "audio", "both"]
+
+
+class LyricLine(BaseModel):
+    start: float
+    end: float
+    text: str
+
+
+class Section(BaseModel):
+    id: str
+    kind: SectionKind
+    index: int
+    label: str
+    start: float
+    end: float
+    source: SectionSource
+    confidence: float = Field(ge=0, le=1)
+    line_ids: list[int] = []
+
+
+class Meta(BaseModel):
+    title: str
+    artist: str | None = None
+    track: str | None = None
+    duration: float
+    video_id: str
+    source_url: str
+    thumbnail: str | None = None
+
+
+class Lyrics(BaseModel):
+    source: Literal["lrclib", "youtube_subs", "none"]
+    synced: bool
+    lines: list[LyricLine] = []
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+
+
+class Job(BaseModel):
+    id: str
+    status: JobStatus
+    progress: int = 0
+    query: str
+    created_at: datetime
+    expires_at: datetime
+    error: ErrorBody | None = None
+    meta: Meta | None = None
+    lyrics: Lyrics | None = None
+    sections: list[Section] = []
+    links: dict[str, str] = {}
+
+
+class JobCreate(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+
+
+class RingtoneRequest(BaseModel):
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+    fade_in: float = Field(0.5, ge=0, le=5)
+    fade_out: float = Field(1.0, ge=0, le=5)
+    format: Literal["m4a", "mp3", "ogg"] = "m4a"
+    normalize: bool = True

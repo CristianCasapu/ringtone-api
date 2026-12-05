@@ -24,9 +24,11 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-m 'not live'"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`", "ignore:The opentelemetry._logs module is deprecated"]
 markers = [
     "live: touches YouTube/LRCLIB for real (run manually)",
     "slow: slower audio tests (still part of the gate)",

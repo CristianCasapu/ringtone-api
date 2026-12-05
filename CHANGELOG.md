@@ -1,8 +1,15 @@
 # Changelog — Ringtone API
 
-Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile urmează SemVer sau `vAAAA.LL.ZZ-N`.
-Pe paginile publice apare doar ce e live; restul stă la „Nepublicat”. Detaliile interne (infrastructură, vulnerabilități) nu intră aici.
+Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile urmează SemVer. Contractul API se schimbă doar compatibil.
 
 ## [Nepublicat]
+
+## [0.1.0] — 2026-12-05
 ### Adăugat
-- Schelet de proiect creat din `~/directive-ai`.
+- API v1 (FastAPI), protejat cu token: joburi (`POST/GET/DELETE /api/v1/jobs`), audio cu `Range`, formă de undă, tăiere de ringtone (m4a/mp3/ogg, fade, normalizare).
+- Descărcare audio cu yt-dlp, din link YouTube sau text de căutare.
+- Versuri sincronizate din LRCLIB (verificate după durată), cu rezervă pe subtitrările YouTube (json3/VTT).
+- Secțiuni de melodie: intro, strofă, pre-refren, refren, bridge, instrumental, outro. Vin din repetiția versurilor și din structura audio (librosa); fiecare are sursa și încrederea ei.
+- Mesaje și etichete în română și engleză (`Accept-Language`).
+- Imagine Docker (amd64/arm64) pe GHCR, reconstruită săptămânal cu yt-dlp la zi; manifest pentru Cosmos Cloud.
+- Documentație: `docs/API.md` și `docs/ANDROID.md` (Kotlin).

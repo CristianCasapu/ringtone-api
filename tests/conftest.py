@@ -23,3 +23,23 @@ def client(settings):
 @pytest.fixture
 def auth():
     return {"Authorization": f"Bearer {TOKEN}"}
+
+
+@pytest.fixture(scope="session")
+def tone_file(tmp_path_factory):
+    """10 s sine, 2 s silence, 10 s sine (22 s total), AAC in m4a."""
+    import subprocess
+
+    out = tmp_path_factory.mktemp("audio") / "tone.m4a"
+    subprocess.run(
+        [
+            "ffmpeg", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=10",
+            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono:d=2",
+            "-f", "lavfi", "-i", "sine=frequency=660:duration=10",
+            "-filter_complex", "[0][1][2]concat=n=3:v=0:a=1",
+            "-ar", "44100", "-ac", "1", "-c:a", "aac", "-b:a", "128k", str(out),
+        ],
+        check=True,
+    )  # fmt: skip
+    return out

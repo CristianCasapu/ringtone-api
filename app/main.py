@@ -1,5 +1,8 @@
+import asyncio
+import contextlib
 import logging
 import sys
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from pydantic import ValidationError
@@ -7,16 +10,47 @@ from pydantic import ValidationError
 import app as app_pkg
 from app.api import public, router
 from app.auth import RateLimiter
+from app.cleanup import sweep
 from app.config import Settings
 from app.errors import install_error_handlers
+from app.runner import Runner
 from app.store import JobStore
 
+log = logging.getLogger(__name__)
+CLEANUP_EVERY_S = 15 * 60
 
-def create_app(settings: Settings) -> FastAPI:
-    api = FastAPI(title="Ringtone API", version=app_pkg.__version__)
+
+def create_app(settings: Settings, use_processes: bool = True) -> FastAPI:
+    store = JobStore(settings.DATA_DIR)
+
+    @asynccontextmanager
+    async def lifespan(api: FastAPI):
+        n = store.mark_interrupted()
+        if n:
+            log.warning("marked %d interrupted job(s) as failed", n)
+        runner = Runner(store, settings, use_processes=use_processes)
+        await runner.start()
+        api.state.runner = runner
+
+        async def cleanup_loop():
+            while True:
+                await asyncio.to_thread(sweep, store, settings.MAX_STORAGE_GB)
+                await asyncio.sleep(CLEANUP_EVERY_S)
+
+        cleaner = asyncio.create_task(cleanup_loop())
+        try:
+            yield
+        finally:
+            cleaner.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await cleaner
+            await runner.stop()
+
+    api = FastAPI(title="Ringtone API", version=app_pkg.__version__, lifespan=lifespan)
     api.state.settings = settings
     api.state.limiter = RateLimiter(settings.RATE_LIMIT_PER_MIN)
-    api.state.store = JobStore(settings.DATA_DIR)
+    api.state.jobs_limiter = RateLimiter(settings.RATE_LIMIT_JOBS_PER_MIN)
+    api.state.store = store
     install_error_handlers(api)
 
     @api.middleware("http")

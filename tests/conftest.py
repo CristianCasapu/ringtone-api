@@ -16,7 +16,7 @@ def client(settings):
 
     from app.main import create_app
 
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings, use_processes=False)) as c:
         yield c
 
 

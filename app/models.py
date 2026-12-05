@@ -45,6 +45,7 @@ class Lyrics(BaseModel):
 class ErrorBody(BaseModel):
     code: str
     message: str
+    details: dict[str, str | int | float] = {}
 
 
 class Job(BaseModel):

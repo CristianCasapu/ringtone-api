@@ -1,13 +1,27 @@
+import hashlib
+import json
+import re
+from urllib.parse import quote
+
 import yt_dlp.version
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
 
 import app
 from app.auth import require_token
 from app.errors import ApiError, ErrorCode
-from app.models import Job
+from app.i18n import pick_lang, t
+from app.models import Job, JobCreate, RingtoneRequest
+from app.pipeline.audio import cut
+from app.pipeline.download import parse_query
+from app.pipeline.fusion import label_sections
+from app.store import ACTIVE
 
 public = APIRouter(prefix="/api/v1")
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
+
+MEDIA_TYPES = {"m4a": "audio/mp4", "mp3": "audio/mpeg", "ogg": "audio/ogg"}
+EDGE_TOLERANCE = 0.05  # s past the end still accepted (duration rounding)
 
 
 @public.get("/health")
@@ -20,9 +34,103 @@ def health(request: Request) -> dict:
     }
 
 
-@router.get("/jobs/{job_id}", response_model=Job)
-def get_job(job_id: str, request: Request) -> Job:
+def _job(request: Request, job_id: str) -> Job:
     job = request.app.state.store.get(job_id)
     if job is None:
         raise ApiError(ErrorCode.JOB_NOT_FOUND, 404)
     return job
+
+
+def _done(request: Request, job_id: str) -> Job:
+    job = _job(request, job_id)
+    if job.status != "done":
+        raise ApiError(ErrorCode.JOB_NOT_READY, 409)
+    return job
+
+
+def _localize(job: Job, request: Request) -> Job:
+    lang = pick_lang(request.headers.get("accept-language"))
+    update: dict = {"sections": label_sections(job.sections, lang)}
+    if job.error:
+        msg = t(f"error.{job.error.code}", lang, **job.error.details)
+        update["error"] = job.error.model_copy(update={"message": msg})
+    return job.model_copy(update=update)
+
+
+@router.post("/jobs", response_model=Job, status_code=202)
+def create_job(
+    body: JobCreate, request: Request, response: Response, token: str = Depends(require_token)
+) -> Job:
+    request.app.state.jobs_limiter.check(token)
+    state = request.app.state
+    kind, value = parse_query(body.query)
+    if kind == "url" and (twin := state.store.find_by_video(value)):
+        response.status_code = 200
+        return _localize(twin, request)
+    job = state.store.create(body.query.strip(), state.settings.JOB_TTL_HOURS)
+    state.runner.submit(job.id)
+    response.headers["Location"] = f"/api/v1/jobs/{job.id}"
+    return job
+
+
+@router.get("/jobs/{job_id}", response_model=Job)
+def get_job(job_id: str, request: Request) -> Job:
+    return _localize(_job(request, job_id), request)
+
+
+@router.get("/jobs/{job_id}/audio")
+def get_audio(job_id: str, request: Request) -> FileResponse:
+    _done(request, job_id)
+    return FileResponse(request.app.state.store.dir(job_id) / "listen.m4a", media_type="audio/mp4")
+
+
+@router.get("/jobs/{job_id}/waveform")
+def get_waveform(job_id: str, request: Request) -> JSONResponse:
+    _done(request, job_id)
+    data = json.loads((request.app.state.store.dir(job_id) / "waveform.json").read_text())
+    return JSONResponse(data, headers={"Cache-Control": "private, max-age=86400"})
+
+
+def _filename(job: Job, fmt: str) -> str:
+    m = job.meta
+    name = f"{m.artist} - {m.track or m.title}" if m and m.artist else (m.title if m else "ringtone")
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name).strip()[:120] or "ringtone"
+    return f"{name} (ringtone).{fmt}"
+
+
+@router.post("/jobs/{job_id}/ringtone")
+def make_ringtone(job_id: str, body: RingtoneRequest, request: Request) -> FileResponse:
+    job = _done(request, job_id)
+    settings = request.app.state.settings
+    duration = job.meta.duration if job.meta else 0
+    length = body.end - body.start
+    if length <= 0:
+        raise ApiError(ErrorCode.RANGE_INVALID, 422, detail="end <= start")
+    if body.end > duration + EDGE_TOLERANCE:
+        raise ApiError(ErrorCode.RANGE_INVALID, 422, detail=f"end > duration ({duration:.2f})")
+    if length > settings.MAX_RINGTONE_SECONDS:
+        raise ApiError(ErrorCode.TOO_LONG, 422, max=settings.MAX_RINGTONE_SECONDS)
+    if body.fade_in + body.fade_out > length:
+        raise ApiError(ErrorCode.RANGE_INVALID, 422, detail="fade_in + fade_out > length")
+    end = min(body.end, duration)
+    d = request.app.state.store.dir(job_id)
+    key = hashlib.sha1(body.model_dump_json().encode()).hexdigest()[:16]
+    out = d / f"ringtone-{key}.{body.format}"
+    if not out.is_file():
+        tmp = d / f"ringtone-{key}.part.{body.format}"
+        cut(d / "listen.m4a", tmp, body.start, end, body.fade_in, body.fade_out, body.format, body.normalize)
+        tmp.replace(out)
+    fname = _filename(job, body.format)
+    disposition = f"attachment; filename=\"ringtone.{body.format}\"; filename*=UTF-8''{quote(fname)}"
+    return FileResponse(
+        out, media_type=MEDIA_TYPES[body.format], headers={"Content-Disposition": disposition}
+    )
+
+
+@router.delete("/jobs/{job_id}", status_code=204)
+def delete_job(job_id: str, request: Request) -> Response:
+    job = _job(request, job_id)
+    if job.status in ACTIVE:
+        raise ApiError(ErrorCode.JOB_NOT_READY, 409)
+    request.app.state.store.delete(job_id)
+    return Response(status_code=204)

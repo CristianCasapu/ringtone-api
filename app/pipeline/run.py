@@ -37,6 +37,13 @@ def analyze_audio(wav, duration: float, threads: int):
     return peaks(wav), vocal_free_spans(wav), analyze_structure(wav, duration, threads)
 
 
+def fail(store: JobStore, job: Job, err: ApiError) -> Job:
+    body = ErrorBody(code=err.code, message=t(f"error.{err.code}", "ro", **err.params), details=err.params)
+    job = job.model_copy(update={"status": "failed", "error": body})
+    store.save(job)
+    return job
+
+
 def links(job_id: str) -> dict[str, str]:
     base = f"/api/v1/jobs/{job_id}"
     return {
@@ -100,8 +107,7 @@ async def run_job(
         update(status="done", progress=100, sections=sections, links=links(job_id))
     except ApiError as e:
         log.warning("job %s failed: %s %s", job_id, e.code, e.params)
-        update(status="failed", error=ErrorBody(code=e.code, message=t(f"error.{e.code}", "ro", **e.params)))
+        job = fail(store, job, e)
     except Exception:
         log.exception("job %s crashed", job_id)
-        code = ErrorCode.INTERNAL
-        update(status="failed", error=ErrorBody(code=code, message=t(f"error.{code}", "ro")))
+        job = fail(store, job, ApiError(ErrorCode.INTERNAL, 500))

@@ -43,3 +43,11 @@ def tone_file(tmp_path_factory):
         check=True,
     )  # fmt: skip
     return out
+
+
+@pytest.fixture(autouse=True)
+def _no_romanian_sites(monkeypatch):
+    """Tests never reach versuri.org / versmuzica.com; a test that needs them sets its own."""
+    import app.pipeline.lyrics as lyrics_mod
+
+    monkeypatch.setattr(lyrics_mod, "RO_SOURCES", [])

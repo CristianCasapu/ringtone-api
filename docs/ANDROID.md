@@ -44,9 +44,11 @@ Exemplele folosesc Kotlin, Retrofit 2, OkHttp, kotlinx.serialization, coroutines
 @Serializable data class LyricLine(val start: Double, val end: Double, val text: String)
 
 @Serializable data class Lyrics(
-    val source: String,            // "lrclib" | "youtube_subs" | "none"
+    val source: String,            // "lrclib" | "versuri_org" | "versmuzica" | "youtube_subs" | "none"
     val synced: Boolean,
     val lines: List<LyricLine> = emptyList(),
+    val text: String? = null,      // tot textul, un vers pe linie, linie goală între strofe
+    val url: String? = null,       // pagina sursă (doar la sursele fără timpi)
 )
 
 @Serializable data class Section(

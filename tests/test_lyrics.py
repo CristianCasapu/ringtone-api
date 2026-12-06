@@ -4,12 +4,17 @@ from pathlib import Path
 import httpx
 import respx
 
+import app.pipeline.lyrics as lyrics_mod
 from app.models import Meta
-from app.pipeline.lyrics import fetch_lyrics, split_title
+from app.pipeline.lyrics import fetch_lyrics, lookup_lyrics, split_title
 
 URL = "https://lrclib.test"
 LRC = "[00:01.00]hello\n[00:05.00]world"
 SUBS = json.loads((Path(__file__).parent / "fixtures" / "subs.json3").read_text())
+
+
+RO = "https://ro.test"
+WP = json.loads((Path(__file__).parent / "fixtures" / "lyrics_ro" / "versuri_org_search.json").read_text())
 
 
 def meta(**kw):
@@ -98,3 +103,44 @@ async def test_lazy_vtt_subtitles():
     async with httpx.AsyncClient() as c:
         ly = await fetch_lyrics(meta(), subs, c, URL)
     assert ly.source == "youtube_subs" and ly.lines[0].text == "hey there"
+
+
+@respx.mock
+async def test_romanian_source_after_lrclib_miss(monkeypatch):
+    monkeypatch.setattr(lyrics_mod, "RO_SOURCES", [("versuri_org", RO)])
+    respx.get(f"{URL}/api/get").respond(404)
+    respx.get(f"{URL}/api/search").respond(200, json=[])
+    respx.get(f"{RO}/wp-json/wp/v2/posts").respond(200, json=WP)
+    async with httpx.AsyncClient() as c:
+        ly = await fetch_lyrics(meta(title="Smiley - Melancolie"), None, c, URL)
+    assert ly.source == "versuri_org" and not ly.synced and ly.lines == []
+    assert ly.text.startswith("versul ") and ly.url
+
+
+@respx.mock
+async def test_lrclib_hit_skips_romanian_sources(monkeypatch):
+    monkeypatch.setattr(lyrics_mod, "RO_SOURCES", [("versuri_org", RO)])
+    respx.get(f"{URL}/api/get").respond(200, json={"duration": 200, "syncedLyrics": LRC})
+    ro = respx.get(f"{RO}/wp-json/wp/v2/posts").respond(200, json=WP)
+    async with httpx.AsyncClient() as c:
+        ly = await fetch_lyrics(meta(artist="Artist", track="Song"), None, c, URL)
+    assert ly.source == "lrclib" and ly.text == "hello\nworld" and not ro.called
+
+
+@respx.mock
+async def test_subtitles_after_romanian_sources_miss(monkeypatch):
+    monkeypatch.setattr(lyrics_mod, "RO_SOURCES", [("versuri_org", RO)])
+    respx.get(f"{URL}/api/get").respond(404)
+    respx.get(f"{URL}/api/search").respond(200, json=[])
+    respx.get(f"{RO}/wp-json/wp/v2/posts").respond(200, json=[])
+    async with httpx.AsyncClient() as c:
+        ly = await fetch_lyrics(meta(), SUBS, c, URL)
+    assert ly.source == "youtube_subs"
+
+
+@respx.mock
+async def test_lookup_without_duration_takes_first_synced():
+    respx.get(f"{URL}/api/get").respond(200, json={"duration": 999, "syncedLyrics": LRC})
+    async with httpx.AsyncClient() as c:
+        ly = await lookup_lyrics(c, URL, "Artist", "Song", None)
+    assert ly.source == "lrclib" and len(ly.lines) == 2

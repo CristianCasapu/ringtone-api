@@ -118,7 +118,9 @@ Starea și rezultatul. Exemplu real de job terminat (`Accept-Language: ro`), scu
 
 **Câmpurile jobului:**
 - `meta.duration` e durata reală a fișierului, în secunde. `artist` și `track` vin doar pentru piesele recunoscute de YouTube Music; altfel afișezi `title`.
-- `lyrics.source`: `lrclib` (versuri sincronizate), `youtube_subs` (subtitrări YouTube) sau `none` (fără versuri; `synced: false`, `lines: []`).
+- `lyrics.source`: `lrclib` (versuri sincronizate), `versuri_org` sau `versmuzica` (versuri românești, text fără timpi: `synced: false`, `lines: []`), `youtube_subs` (subtitrări YouTube) sau `none` (fără versuri; `synced: false`, `lines: []`).
+- `lyrics.text`: tot textul, câte un vers pe linie, cu o linie goală între strofe. Lipsește doar la `none`.
+- `lyrics.url`: pagina de unde vine textul, la sursele fără timpi.
 - `lyrics.lines[]`: fiecare rând are `start`, `end` (secunde) și `text`, sortate după `start`.
 
 **Câmpurile secțiunilor (`sections[]`):** secțiunile sunt sortate, nu se suprapun și acoperă exact intervalul `[0, meta.duration]`.

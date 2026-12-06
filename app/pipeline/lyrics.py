@@ -1,4 +1,4 @@
-"""Lyrics lookup: LRCLIB (duration-checked), then YouTube subtitles, then none."""
+"""Lyrics lookup: LRCLIB (duration-checked), Romanian sites, YouTube subtitles, then none."""
 
 import inspect
 import logging
@@ -10,6 +10,7 @@ import httpx
 import app
 from app.models import Lyrics, Meta
 from app.pipeline.lrc import parse_json3, parse_lrc, parse_vtt
+from app.pipeline.providers.wp import RO_SOURCES, search_wp
 
 log = logging.getLogger(__name__)
 DURATION_TOLERANCE = 2.0
@@ -31,36 +32,82 @@ def split_title(title: str) -> tuple[str | None, str]:
     return None, _FEAT.sub("", clean).strip()
 
 
-def _ok(item: dict, duration: float) -> bool:
+def _ok(item: dict, duration: float | None) -> bool:
     d = item.get("duration")
-    return bool(item.get("syncedLyrics")) and d is not None and abs(d - duration) <= DURATION_TOLERANCE
+    if not item.get("syncedLyrics") or d is None:
+        return False
+    return duration is None or abs(d - duration) <= DURATION_TOLERANCE
 
 
-async def _lrclib(meta: Meta, client: httpx.AsyncClient, base: str) -> str | None:
-    artist, track = meta.artist, meta.track
-    if not (artist and track):
-        a2, t2 = split_title(meta.title)
-        artist, track = artist or a2, track or t2
+async def _lrclib(
+    artist: str | None, track: str, duration: float | None, client: httpx.AsyncClient, base: str
+) -> tuple[str, float] | None:
     headers = {"User-Agent": USER_AGENT}
     if artist:
-        r = await client.get(
-            f"{base}/api/get",
-            params={"artist_name": artist, "track_name": track, "duration": round(meta.duration)},
-            headers=headers,
-            timeout=10,
-        )
-        if r.status_code == 200 and _ok(r.json(), meta.duration):
-            return r.json()["syncedLyrics"]
+        params = {"artist_name": artist, "track_name": track}
+        if duration is not None:
+            params["duration"] = round(duration)
+        r = await client.get(f"{base}/api/get", params=params, headers=headers, timeout=10)
+        if r.status_code == 200 and _ok(r.json(), duration):
+            return r.json()["syncedLyrics"], float(r.json()["duration"])
     q = f"{artist} {track}" if artist else track
     r = await client.get(f"{base}/api/search", params={"q": q}, headers=headers, timeout=10)
     if r.status_code == 200:
         for item in r.json():
-            if _ok(item, meta.duration):
-                return item["syncedLyrics"]
+            if _ok(item, duration):
+                return item["syncedLyrics"], float(item["duration"])
     return None
 
 
 Subtitles = dict | str | None
+
+
+async def _subtitles(subtitles, duration: float) -> Lyrics | None:
+    if callable(subtitles):
+        subtitles = subtitles()
+        if inspect.isawaitable(subtitles):
+            subtitles = await subtitles
+    if subtitles:
+        if isinstance(subtitles, str):
+            lines = parse_vtt(subtitles, duration)
+        else:
+            lines = parse_json3(subtitles, duration)
+        if lines:
+            return Lyrics(source="youtube_subs", synced=True, lines=lines, text=_text(lines))
+    return None
+
+
+def _text(lines) -> str:
+    return "\n".join(line.text for line in lines)
+
+
+async def lookup_lyrics(
+    client: httpx.AsyncClient,
+    lrclib_url: str,
+    artist: str | None,
+    title: str,
+    duration: float | None,
+    subtitles: Subtitles | Callable[[], Awaitable[Subtitles]] = None,
+) -> Lyrics:
+    """LRCLIB (synced), then the Romanian sites (plain text), then YouTube subtitles (jobs only)."""
+    try:
+        found = await _lrclib(artist, title, duration, client, lrclib_url.rstrip("/"))
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("lrclib lookup failed: %s", e)
+        found = None
+    if found:
+        lines = parse_lrc(found[0], duration if duration is not None else found[1])
+        if lines:
+            return Lyrics(source="lrclib", synced=True, lines=lines, text=_text(lines))
+    for source, base in RO_SOURCES:
+        ly = await search_wp(client, base, source, artist, title)
+        if ly:
+            return ly
+    if duration is not None:
+        ly = await _subtitles(subtitles, duration)
+        if ly:
+            return ly
+    return Lyrics(source="none", synced=False, lines=[])
 
 
 async def fetch_lyrics(
@@ -69,25 +116,9 @@ async def fetch_lyrics(
     client: httpx.AsyncClient,
     lrclib_url: str,
 ) -> Lyrics:
-    """`subtitles` may be a coroutine function: it is only called when LRCLIB has nothing."""
-    try:
-        lrc = await _lrclib(meta, client, lrclib_url.rstrip("/"))
-    except (httpx.HTTPError, ValueError) as e:
-        log.warning("lrclib lookup failed: %s", e)
-        lrc = None
-    if lrc:
-        lines = parse_lrc(lrc, meta.duration)
-        if lines:
-            return Lyrics(source="lrclib", synced=True, lines=lines)
-    if callable(subtitles):
-        subtitles = subtitles()
-        if inspect.isawaitable(subtitles):
-            subtitles = await subtitles
-    if subtitles:
-        if isinstance(subtitles, str):
-            lines = parse_vtt(subtitles, meta.duration)
-        else:
-            lines = parse_json3(subtitles, meta.duration)
-        if lines:
-            return Lyrics(source="youtube_subs", synced=True, lines=lines)
-    return Lyrics(source="none", synced=False, lines=[])
+    """`subtitles` may be a coroutine function: it is only called when the other sources miss."""
+    artist, track = meta.artist, meta.track
+    if not (artist and track):
+        a2, t2 = split_title(meta.title)
+        artist, track = artist or a2, track or t2
+    return await lookup_lyrics(client, lrclib_url, artist, track, meta.duration, subtitles)

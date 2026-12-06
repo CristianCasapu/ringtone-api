@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_PER_MIN: int = Field(300, ge=1)
     LRCLIB_URL: str = "https://lrclib.net"
     AUDIO_ENGINE: str = "librosa"
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"  # trial period: INFO (owner, 2026-12-06)
 
 
 @lru_cache

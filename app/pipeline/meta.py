@@ -116,13 +116,19 @@ async def lookup_meta(
     query = f"{artist} {title}" if artist else title
     if ytm_search is not None:
         try:
-            found = pick(await asyncio.to_thread(ytm_search, query), artist, title, duration)
+            results = await asyncio.to_thread(ytm_search, query)
+            found = pick(results, artist, title, duration)
+            log.debug(
+                "meta: YouTube Music %d result(s) for %r, match=%s", len(results), query, found is not None
+            )
             if found:
                 return to_model(found, "ytmusic")
         except Exception as e:  # noqa: BLE001 - a failing source must not break the lookup
             log.warning("meta: YouTube Music: %s", e)
     try:
-        found = pick(await search_itunes(http, query), artist, title, duration)
+        results = await search_itunes(http, query)
+        found = pick(results, artist, title, duration)
+        log.debug("meta: iTunes %d result(s) for %r, match=%s", len(results), query, found is not None)
         if found:
             return to_model(found, "itunes")
     except (httpx.HTTPError, ValueError) as e:

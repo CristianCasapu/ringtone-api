@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import re
 from urllib.parse import quote
 
@@ -21,6 +22,7 @@ from app.pipeline.meta import lookup_meta, search_ytmusic
 from app.store import ACTIVE
 
 public = APIRouter(prefix="/api/v1")
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
 
 MEDIA_TYPES = {"m4a": "audio/mp4", "mp3": "audio/mpeg", "ogg": "audio/ogg"}
@@ -100,6 +102,15 @@ async def get_lyrics(
             ly = await lookup_lyrics(tmp, state.settings.LRCLIB_URL, artist or None, title.strip(), duration)
     else:
         ly = await lookup_lyrics(http, state.settings.LRCLIB_URL, artist or None, title.strip(), duration)
+    log.info(
+        "lyrics artist=%r title=%r duration=%s -> source=%s synced=%s lines=%d",
+        artist,
+        title,
+        duration,
+        ly.source,
+        ly.synced,
+        len(ly.lines),
+    )
     if ly.source == "none":
         raise ApiError(ErrorCode.LYRICS_NOT_FOUND, 404)
     return ly
@@ -122,7 +133,20 @@ async def get_meta(
     else:
         found = await lookup_meta(http, artist or None, title.strip(), duration, ytm_search=ytm)
     if found is None:
+        log.info("meta artist=%r title=%r duration=%s -> not found", artist, title, duration)
         raise ApiError(ErrorCode.META_NOT_FOUND, 404)
+    log.info(
+        "meta artist=%r title=%r duration=%s -> source=%s %r - %r album=%r year=%s cover=%s",
+        artist,
+        title,
+        duration,
+        found.source,
+        found.artist,
+        found.title,
+        found.album,
+        found.year,
+        bool(found.cover_url),
+    )
     return found
 
 

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 
 import app as app_pkg
+from app import logs
 from app.api import public, root, router
 from app.auth import RateLimiter
 from app.cleanup import sweep
@@ -52,6 +53,7 @@ def create_app(settings: Settings, use_processes: bool = True) -> FastAPI:
     api.state.jobs_limiter = RateLimiter(settings.RATE_LIMIT_JOBS_PER_MIN)
     api.state.store = store
     install_error_handlers(api)
+    logs.install(api)
 
     @api.middleware("http")
     async def rate_header(request, call_next):
@@ -68,15 +70,25 @@ def create_app(settings: Settings, use_processes: bool = True) -> FastAPI:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.basicConfig(level=logging.INFO, format=logs.FORMAT)
     try:
         settings = Settings()  # type: ignore[call-arg]
     except ValidationError as e:
         print(f"Configuration error (API_TOKEN must be set, min 24 chars): {e}", file=sys.stderr)
         raise SystemExit(2) from None
+    logs.setup(settings.LOG_LEVEL)
+    log.info("ringtone-api %s, log level %s", app_pkg.__version__, settings.LOG_LEVEL)
     import uvicorn
 
-    uvicorn.run(create_app(settings), host="0.0.0.0", port=settings.APP_PORT, proxy_headers=True)
+    # Our middleware logs each request with its duration; uvicorn's access log would repeat it.
+    uvicorn.run(
+        create_app(settings),
+        host="0.0.0.0",
+        port=settings.APP_PORT,
+        proxy_headers=True,
+        access_log=False,
+        log_config=None,
+    )
 
 
 if __name__ == "__main__":

@@ -74,6 +74,7 @@ async def run_job(
             update(progress=p)
 
     try:
+        log.info("job %s started query=%r", job_id, job.query)
         update(status="downloading", progress=5)
         res = await asyncio.to_thread(download, job.query, d, progress, settings.MAX_SONG_MINUTES)
 
@@ -84,11 +85,20 @@ async def run_job(
             res.path.unlink(missing_ok=True)
             update(status="done", progress=100, meta=twin.meta, lyrics=twin.lyrics,
                    sections=twin.sections, links=links(job_id))  # fmt: skip
+            log.info("job %s reused job %s (same video)", job_id, twin.id)
             return
 
         listen = await asyncio.to_thread(to_listen_m4a, res.path, d / "listen.m4a")
         duration = await asyncio.to_thread(probe_duration, listen)
         meta = res.meta.model_copy(update={"duration": round(duration, 3)})
+        log.info(
+            "job %s downloaded %r - %r (%.0fs, video %s)",
+            job_id,
+            meta.artist,
+            meta.track,
+            duration,
+            meta.video_id,
+        )
         update(status="lyrics", progress=45, meta=meta)
 
         async def subtitles():
@@ -99,6 +109,13 @@ async def run_job(
         )
         for f in d.glob("subs.*"):
             f.unlink(missing_ok=True)
+        log.info(
+            "job %s lyrics source=%s synced=%s lines=%d",
+            job_id,
+            lyrics.source,
+            lyrics.synced,
+            len(lyrics.lines),
+        )
         update(status="analyzing", progress=55, lyrics=lyrics)
 
         wav = await asyncio.to_thread(to_analysis_wav, res.path, d / "analysis.wav")
@@ -113,6 +130,7 @@ async def run_job(
         wav.unlink(missing_ok=True)
         res.path.unlink(missing_ok=True)
         update(status="done", progress=100, sections=sections, links=links(job_id))
+        log.info("job %s done, %d section(s)", job_id, len(sections))
     except ApiError as e:
         log.warning("job %s failed: %s %s", job_id, e.code, e.params)
         job = fail(store, job, e)

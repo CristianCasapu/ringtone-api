@@ -145,8 +145,10 @@ async def _lookup(
     subtitles: Subtitles | Callable[[], Awaitable[Subtitles]] = None,
     ytm: YtmLyrics | None = None,
 ) -> Lyrics:
+    log.debug("lyrics lookup artist=%r title=%r duration=%s", artist, title, duration)
     timed = _ytm_timed(ytm, duration)
     if timed:
+        log.debug("lyrics: YouTube Music timed lines")
         return timed
     try:
         found = await _lrclib(artist, title, duration, client, lrclib_url.rstrip("/"))
@@ -156,18 +158,25 @@ async def _lookup(
     if found:
         lines = parse_lrc(found[0], duration if duration is not None else found[1])
         if lines:
+            log.debug("lyrics: LRCLIB synced")
             return Lyrics(source="lrclib", synced=True, lines=lines, text=_text(lines))
+    log.debug("lyrics: LRCLIB has no synced lyrics")
     plain = _ytm_plain(ytm)
     if plain:
+        log.debug("lyrics: YouTube Music plain text")
         return plain
     for source, base in RO_SOURCES:
         ly = await search_wp(client, base, source, artist, title)
         if ly:
+            log.debug("lyrics: %s", source)
             return ly
+        log.debug("lyrics: %s has nothing", source)
     if VERSURI_RO:
         ly = await search_versuri_ro(client, artist, title)
         if ly:
+            log.debug("lyrics: versuri.ro")
             return ly
+        log.debug("lyrics: versuri.ro has nothing")
     if duration is not None:
         ly = await _subtitles(subtitles, duration)
         if ly:

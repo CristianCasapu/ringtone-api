@@ -17,6 +17,9 @@ ENV HOME=/tmp
 FROM base AS runtime
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-install-project --no-dev
+# Modelul Demucs (htdemucs, ~81 MB) se descarcă la build, nu la prima cerere.
+ENV TORCH_HOME=/opt/torch
+RUN python -c "from demucs.pretrained import get_model; get_model('htdemucs')" && chmod -R a+rX /opt/torch
 COPY app ./app
 RUN useradd -r -u 1000 -m ringapi && mkdir -p /data && chown ringapi /data
 ENV DATA_DIR=/data APP_PORT=8790 NUMBA_CACHE_DIR=/tmp/numba HOME=/home/ringapi

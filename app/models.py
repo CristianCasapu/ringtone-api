@@ -51,6 +51,17 @@ class ErrorBody(BaseModel):
     details: dict[str, str | int | float] = {}
 
 
+InstrumentalStatus = Literal["queued", "separating", "done", "failed"]
+
+
+class Instrumental(BaseModel):
+    """The negativ (song without vocals), made on request after the job is done."""
+
+    status: InstrumentalStatus
+    progress: int = 0
+    error: ErrorBody | None = None
+
+
 class Job(BaseModel):
     id: str
     status: JobStatus
@@ -63,6 +74,7 @@ class Job(BaseModel):
     lyrics: Lyrics | None = None
     sections: list[Section] = []
     links: dict[str, str] = {}
+    instrumental: Instrumental | None = None
 
 
 class JobCreate(BaseModel):

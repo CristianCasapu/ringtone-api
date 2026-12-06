@@ -17,7 +17,20 @@ dependencies = [
     "librosa>=0.10.2",
     "scikit-learn>=1.5",
     "threadpoolctl>=3.5",
+    # negativul (separarea vocii). torchaudio 2.9+ cere torchcodec la scriere, pe care demucs 4.0.1 nu-l știe.
+    "demucs==4.0.1",
+    "torch==2.8.*",
+    "torchaudio==2.8.*",
 ]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchaudio = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [dependency-groups]
 dev = [

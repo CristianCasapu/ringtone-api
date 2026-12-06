@@ -8,7 +8,9 @@ from concurrent.futures import ProcessPoolExecutor
 import httpx
 
 from app.config import Settings
+from app.instrumental import MAX_SEPARATIONS, run_instrumental
 from app.pipeline.run import run_job, set_threads
+from app.pipeline.separate import separate
 from app.store import JobStore
 
 log = logging.getLogger(__name__)
@@ -22,6 +24,9 @@ class Runner:
         self.workers: list[asyncio.Task] = []
         self.pool: ProcessPoolExecutor | None = None
         self.http: httpx.AsyncClient | None = None
+        self.separate = separate
+        self.sep_lock: asyncio.Semaphore | None = None
+        self.sep_tasks: set[asyncio.Task] = set()
 
     async def start(self) -> None:
         n = self.settings.MAX_JOBS
@@ -34,10 +39,23 @@ class Runner:
                 initargs=(threads,),
             )
         self.http = httpx.AsyncClient(follow_redirects=True)
+        self.sep_lock = asyncio.Semaphore(MAX_SEPARATIONS)
+        self.loop = asyncio.get_running_loop()
         self.workers = [asyncio.create_task(self._work()) for _ in range(n)]
 
     def submit(self, job_id: str) -> None:
         self.queue.put_nowait(job_id)
+
+    def submit_instrumental(self, job_id: str) -> None:
+        """Safe from any thread (sync FastAPI routes run in a thread pool)."""
+        self.loop.call_soon_threadsafe(self._start_instrumental, job_id)
+
+    def _start_instrumental(self, job_id: str) -> None:
+        assert self.sep_lock is not None
+        coro = run_instrumental(job_id, self.store, self.settings, self.sep_lock, self.separate)
+        task = asyncio.create_task(coro)
+        self.sep_tasks.add(task)
+        task.add_done_callback(self.sep_tasks.discard)
 
     async def _work(self) -> None:
         while True:
@@ -50,9 +68,9 @@ class Runner:
                 self.queue.task_done()
 
     async def stop(self) -> None:
-        for w in self.workers:
+        for w in [*self.workers, *self.sep_tasks]:
             w.cancel()
-        await asyncio.gather(*self.workers, return_exceptions=True)
+        await asyncio.gather(*self.workers, *self.sep_tasks, return_exceptions=True)
         if self.http:
             await self.http.aclose()
         if self.pool:

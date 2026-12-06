@@ -76,6 +76,13 @@ Exemplele folosesc Kotlin, Retrofit 2, OkHttp, kotlinx.serialization, coroutines
     val lyrics: Lyrics? = null,
     val sections: List<Section> = emptyList(),
     val links: Map<String, String> = emptyMap(),
+    val instrumental: Instrumental? = null,   // negativul, doar după POST /jobs/{id}/instrumental
+)
+
+@Serializable data class Instrumental(
+    val status: String,            // queued | separating | done | failed
+    val progress: Int = 0,
+    val error: ErrorBody? = null,
 )
 
 @Serializable data class RingtoneRequest(
@@ -278,6 +285,14 @@ Diacriticele vin deja corectate de server:
 - cele lipsă sunt adăugate, doar unde nu există dubii.
 
 Când `diacritics_restored == true`, poți afișa discret „diacritice adăugate automat”. Pentru fișierele `.lrc`/`.txt` vechi, scrise de alte programe, aplici local doar înlocuirea formelor cu sedilă (U+015F, U+0163, U+015E, U+0162) cu ș, ț, Ș, Ț și a lui ã (U+00E3) cu ă. Butonul „Caută din nou” aduce varianta corectată de server. Modul karaoke, adică evidențierea și derularea automată, are sens doar când `synced == true`.
+
+## 9b. Negativul: piesa fără voce (`POST/GET /jobs/{id}/instrumental`)
+Fluxul pentru „Creează negativ” dintr-un link YouTube sau YouTube Music:
+1. `POST /jobs` cu linkul, apoi polling (secțiunea 4) până la `done`.
+2. `POST /jobs/{id}/instrumental`, apoi polling pe `GET /jobs/{id}` până când `instrumental.status` devine `done` sau `failed`. Durează minute, nu secunde, așa că polling-ul se face rar: 3–5 s, cu backoff până la 15 s. Arăți progresul din `instrumental.progress`.
+3. `GET /jobs/{id}/instrumental` se salvează atomic (fișier temporar, apoi redenumire) ca `<Artist> - <Titlu> (negativ).m4a`. Versurile jobului (`lyrics`) se scriu lângă fișier ca `.lrc` sau `.txt`, la fel ca în secțiunea 9.
+
+Dacă linkul a mai fost cerut, `POST /jobs` întoarce jobul existent (`200`). Dacă și negativul există deja, `POST .../instrumental` răspunde `200` și poți descărca imediat.
 
 ## 10. Bune practici
 - **Ștergerea joburilor:** după salvarea ringtone-ului, poți șterge jobul (`DELETE /jobs/{id}`). Oricum expiră după 24 h.

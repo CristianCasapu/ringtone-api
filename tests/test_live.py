@@ -39,3 +39,13 @@ async def test_live_versuri_ro():
         ly = await search_versuri_ro(c, "Holograf", "Acasa")
     assert ly and ly.source == "versuri_ro" and len(ly.text.splitlines()) > 8
     print(ly.url, len(ly.text.splitlines()), "lines")
+
+
+@pytest.mark.live
+def test_demucs_separates_a_real_tone(tmp_path, tone_file):
+    """Needs the htdemucs model (downloaded on first use outside the image)."""
+    from app.pipeline.separate import separate
+
+    seen = []
+    out = separate(tone_file, tmp_path / "sep", 8, seen.append)
+    assert out.stat().st_size > 100_000 and seen and seen[-1] == 100

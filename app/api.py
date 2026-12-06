@@ -12,7 +12,7 @@ import app
 from app.auth import require_token
 from app.errors import ApiError, ErrorCode
 from app.i18n import pick_lang, t
-from app.models import Job, JobCreate, Lyrics, RingtoneRequest
+from app.models import Instrumental, Job, JobCreate, Lyrics, RingtoneRequest
 from app.pipeline.audio import cut
 from app.pipeline.download import parse_query
 from app.pipeline.fusion import label_sections
@@ -122,7 +122,7 @@ def get_waveform(job_id: str, request: Request) -> JSONResponse:
     return JSONResponse(data, headers={"Cache-Control": "private, max-age=86400"})
 
 
-def _filename(job: Job, fmt: str) -> str:
+def _filename(job: Job, fmt: str, kind: str = "ringtone") -> str:
     m = job.meta
     if m and m.artist:
         name = f"{m.artist} - {m.track or m.title}"
@@ -131,8 +131,8 @@ def _filename(job: Job, fmt: str) -> str:
         name = f"{artist} - {track}" if artist else track
     else:
         name = "ringtone"
-    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name).strip()[:120] or "ringtone"
-    return f"{name} (ringtone).{fmt}"
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name).strip()[:120] or kind
+    return f"{name} ({kind}).{fmt}"
 
 
 @router.post("/jobs/{job_id}/ringtone")
@@ -171,3 +171,39 @@ def delete_job(job_id: str, request: Request) -> Response:
         raise ApiError(ErrorCode.JOB_NOT_READY, 409)
     request.app.state.store.delete(job_id)
     return Response(status_code=204)
+
+
+@router.post("/jobs/{job_id}/instrumental", response_model=Job, status_code=202)
+def request_instrumental(
+    job_id: str, request: Request, response: Response, token: str = Depends(require_token)
+) -> Job:
+    """Starts the negativ (vocals removed) for a finished job; asking again while it runs is a no-op."""
+    state = request.app.state
+    job = _done(request, job_id)
+    if job.instrumental and job.instrumental.status != "failed":
+        response.status_code = 200
+        return _localize(job, request)
+    limit_s = state.settings.MAX_INSTRUMENTAL_MINUTES * 60
+    if job.meta and job.meta.duration > limit_s:
+        raise ApiError(ErrorCode.TOO_LONG, 422, max=limit_s)
+    state.jobs_limiter.check(token)
+    job = job.model_copy(update={"instrumental": Instrumental(status="queued")})
+    state.store.save(job)
+    state.runner.submit_instrumental(job_id)
+    return _localize(job, request)
+
+
+@router.get("/jobs/{job_id}/instrumental")
+def get_instrumental(job_id: str, request: Request) -> FileResponse:
+    job = _job(request, job_id)
+    inst = job.instrumental
+    if inst is None or inst.status == "failed":
+        raise ApiError(ErrorCode.INSTRUMENTAL_NOT_REQUESTED, 404)
+    if inst.status != "done":
+        raise ApiError(ErrorCode.JOB_NOT_READY, 409)
+    name = _filename(job, "m4a", "negativ")
+    return FileResponse(
+        request.app.state.store.dir(job_id) / "instrumental.m4a",
+        media_type="audio/mp4",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )

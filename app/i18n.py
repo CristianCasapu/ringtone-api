@@ -13,6 +13,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error.JOB_NOT_FOUND": "Jobul nu există sau a expirat.",
         "error.LYRICS_NOT_FOUND": "Nu am găsit versurile acestei melodii.",
         "error.JOB_NOT_READY": "Jobul nu este încă gata.",
+        "error.INSTRUMENTAL_NOT_REQUESTED": (
+            "Negativul nu a fost cerut pentru această piesă sau nu a reușit; cere-l din nou."
+        ),
         "error.QUERY_INVALID": "Acceptăm doar linkuri YouTube sau text de căutare.",
         "error.DOWNLOAD_FAILED": "Descărcarea a eșuat: {reason}",
         "error.NO_AUDIO": "Nu am găsit nicio melodie pentru această căutare.",
@@ -35,6 +38,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error.JOB_NOT_FOUND": "Job not found or expired.",
         "error.LYRICS_NOT_FOUND": "Lyrics not found for this song.",
         "error.JOB_NOT_READY": "Job is not ready yet.",
+        "error.INSTRUMENTAL_NOT_REQUESTED": (
+            "No instrumental was requested for this song, or it failed; request it again."
+        ),
         "error.QUERY_INVALID": "Only YouTube links or search text are accepted.",
         "error.DOWNLOAD_FAILED": "Download failed: {reason}",
         "error.NO_AUDIO": "No song found for this search.",

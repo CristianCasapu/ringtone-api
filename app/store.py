@@ -71,10 +71,14 @@ class JobStore:
 
     def mark_interrupted(self) -> int:
         n = 0
+        code = ErrorCode.INTERRUPTED
+        err = ErrorBody(code=code, message=t(f"error.{code}", "ro"))
         for j in self.all():
             if j.status in ACTIVE:
-                code = ErrorCode.INTERRUPTED
-                err = ErrorBody(code=code, message=t(f"error.{code}", "ro"))
                 self.save(j.model_copy(update={"status": "failed", "error": err}))
+                n += 1
+            elif j.instrumental and j.instrumental.status in ("queued", "separating"):
+                failed = j.instrumental.model_copy(update={"status": "failed", "error": err})
+                self.save(j.model_copy(update={"instrumental": failed}))
                 n += 1
         return n

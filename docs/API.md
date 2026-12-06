@@ -31,10 +31,11 @@ Aplicația decide după `code`, care e stabil. `message` e doar pentru afișat.
 | `JOB_NOT_FOUND` | 404 | Id-ul nu există sau jobul a expirat (după 24 h). |
 | `JOB_NOT_READY` | 409 | Ceri audio, formă de undă sau ringtone înainte ca jobul să fie `done`, sau ștergi un job care încă rulează. |
 | `RANGE_INVALID` | 422 | Ringtone: `end <= start`, `end` trece de durată, sau fade-urile sunt mai lungi decât clipul. |
-| `TOO_LONG` | 422 | Ringtone peste `MAX_RINGTONE_SECONDS` (implicit 60 s), sau melodie peste `MAX_SONG_MINUTES` (implicit 15 min, apare în job). |
+| `TOO_LONG` | 422 | Ringtone peste `MAX_RINGTONE_SECONDS` (implicit 60 s), sau melodie peste `MAX_SONG_MINUTES` (implicit 15 min, apare în job), sau negativ cerut pentru o piesă peste `MAX_INSTRUMENTAL_MINUTES` (implicit 10 min). |
 | `DOWNLOAD_FAILED` | 502 | yt-dlp nu a putut descărca melodia (apare în `job.error`; `details.reason` dă motivul). |
 | `NO_AUDIO` | 404 | Căutarea nu a găsit nimic (apare în `job.error`). |
 | `LYRICS_NOT_FOUND` | 404 | `GET /lyrics`: nicio sursă nu are versurile piesei. |
+| `INSTRUMENTAL_NOT_REQUESTED` | 404 | `GET /jobs/{id}/instrumental`: negativul nu a fost cerut sau nu a reușit; îl ceri din nou cu `POST`. |
 | `INTERRUPTED` | — | Serverul a repornit în timpul jobului (apare în `job.error`). Trimite din nou același `query`. |
 | `INTERNAL` | 500 | Eroare neașteptată pe server. |
 
@@ -199,6 +200,32 @@ curl -X POST .../api/v1/jobs/4f7cc8187619/ringtone \
 | `normalize` | bool | `true` | normalizare de volum (EBU R128, −14 LUFS) |
 
 Răspunsul `200` are `Content-Type` `audio/mp4`, `audio/mpeg` sau `audio/ogg` și `Content-Disposition: attachment; filename*=UTF-8''Artist%20-%20Titlu%20(ringtone).m4a`. Aceeași cerere repetată întoarce fișierul din cache, fără să-l mai taie o dată.
+
+## POST /api/v1/jobs/{job_id}/instrumental
+Pornește **negativul**: piesa fără voce, separată cu Demucs (`htdemucs`, două canale: voce și restul). Jobul trebuie să fie `done`, altfel răspunsul e `409` `JOB_NOT_READY`.
+
+- **Răspunsul:**
+  - `202` cu jobul, unde `instrumental.status` este `queued`;
+  - dacă negativul e deja cerut sau gata, `200` cu jobul neschimbat, fără o a doua separare;
+  - după un eșec, cererea pornește din nou separarea.
+- **Limite:**
+  - piesele mai lungi de `MAX_INSTRUMENTAL_MINUTES` (implicit 10) dau `422` `TOO_LONG`;
+  - se face o singură separare odată, iar celelalte așteaptă la rând;
+  - cererea se numără la limita de joburi pe minut.
+- **Durata:** separarea rulează pe procesor și durează cam cât piesa (circa 3 minute pentru 4 minute de muzică pe 12 nuclee).
+- **Progresul** se urmărește în `GET /api/v1/jobs/{job_id}`, câmpul `instrumental`:
+
+```json
+"instrumental": { "status": "separating", "progress": 40, "error": null }
+```
+
+`instrumental.status` poate fi `queued`, `separating`, `done` sau `failed`. Când e `failed`, `instrumental.error` are forma erorilor de mai sus. Piesa însăși rămâne `done` și utilizabilă. La gata, `links.instrumental` apare în job. La repornirea serverului, o separare în curs devine `failed` cu `INTERRUPTED`.
+
+## GET /api/v1/jobs/{job_id}/instrumental
+Negativul, `audio/mp4` (AAC), cu `Content-Disposition: attachment; filename*=UTF-8''Artist%20-%20Titlu%20(negativ).m4a`. Suportă `Range`.
+
+- Separarea încă rulează → `409` `JOB_NOT_READY`.
+- Negativul nu a fost cerut sau a eșuat → `404` `INSTRUMENTAL_NOT_REQUESTED`.
 
 ## DELETE /api/v1/jobs/{job_id}
 Șterge jobul și fișierele lui → `204`. Dacă jobul încă rulează → `409` `JOB_NOT_READY`.

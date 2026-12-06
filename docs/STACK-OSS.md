@@ -13,6 +13,8 @@
 | yt-dlp-ejs | 0.8 | Unlicense AND MIT AND ISC | provocările JS ale YouTube |
 | deno | 2.9.8 | MIT | runtime JS cerut de yt-dlp-ejs |
 | librosa | 1.0 | ISC | analiza structurii audio |
+| demucs (model `htdemucs`) | 4.0.1 | MIT | negativul: separarea vocii |
+| torch / torchaudio (CPU) | 2.8.0+cpu | BSD-3-Clause / BSD-2-Clause | rețeaua neuronală Demucs |
 | numpy / scipy / scikit-learn | 2.5 / 1.18 / 1.9 | BSD-3-Clause | calcul numeric, clustering |
 | numba / llvmlite | 0.68 / 0.50 | BSD-2-Clause, Apache-2.0 WITH LLVM-exception | dependențe librosa |
 | soundfile | 0.14 | BSD-3-Clause | citire audio (librosa) |

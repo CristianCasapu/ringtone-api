@@ -4,6 +4,11 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 
 ## [Nepublicat]
 
+## [0.4.0] — 2026-12-06
+### Adăugat
+- Negativul (piesa fără voce): `POST /api/v1/jobs/{id}/instrumental` pornește separarea cu Demucs (`htdemucs`, CPU), iar `GET /api/v1/jobs/{id}/instrumental` dă fișierul `(negativ).m4a`. Progresul e în câmpul nou `instrumental` al jobului. Se face o separare odată, cu limita `MAX_INSTRUMENTAL_MINUTES` (implicit 10).
+- Eroare nouă: `INSTRUMENTAL_NOT_REQUESTED`.
+
 ## [0.3.0] — 2026-12-06
 ### Adăugat
 - Versurile vin cu diacritice românești corecte: caracterele stricate de codare se repară, formele cu sedilă devin forme cu virgulă, iar diacriticele lipsă se adaugă din dicționar, doar fără ambiguitate și doar la textele românești. Câmp nou: `lyrics.diacritics_restored`.

@@ -10,6 +10,7 @@
 | pydantic / pydantic-settings | 2.14 / 2.16 | MIT | modele, configurare |
 | httpx | 0.29 | BSD-3-Clause | client LRCLIB |
 | yt-dlp | 2026.11 | Unlicense | descărcare audio și subtitrări |
+| ytmusicapi | 1.12 | MIT | versurile din YouTube Music, fără cont |
 | yt-dlp-ejs | 0.8 | Unlicense AND MIT AND ISC | provocările JS ale YouTube |
 | deno | 2.9.8 | MIT | runtime JS cerut de yt-dlp-ejs |
 | librosa | 1.0 | ISC | analiza structurii audio |

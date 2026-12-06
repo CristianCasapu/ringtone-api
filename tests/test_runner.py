@@ -32,7 +32,7 @@ def env(tmp_path, monkeypatch, settings, tone_file):
                LyricLine(start=17, end=20, text="la la")],
     )  # fmt: skip
 
-    async def fake_lyrics(meta, subs, client, url):
+    async def fake_lyrics(meta, subs, client, url, ytmusic=None):
         return ns.lyrics
 
     ns.lyrics = lyrics

@@ -17,6 +17,7 @@ from app.pipeline.audio import probe_duration, to_analysis_wav, to_listen_m4a
 from app.pipeline.download import download, fetch_subtitles
 from app.pipeline.fusion import fuse
 from app.pipeline.lyrics import fetch_lyrics
+from app.pipeline.providers.ytmusic import fetch_ytmusic
 from app.store import JobStore
 
 log = logging.getLogger(__name__)
@@ -93,7 +94,9 @@ async def run_job(
         async def subtitles():
             return await asyncio.to_thread(fetch_subtitles, meta.video_id, d)
 
-        lyrics = await fetch_lyrics(meta, subtitles, http, settings.LRCLIB_URL)
+        lyrics = await fetch_lyrics(
+            meta, subtitles, http, settings.LRCLIB_URL, fetch_ytmusic if settings.YTMUSIC_LYRICS else None
+        )
         for f in d.glob("subs.*"):
             f.unlink(missing_ok=True)
         update(status="analyzing", progress=55, lyrics=lyrics)

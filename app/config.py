@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     ANALYSIS_THREADS: int = Field(12, ge=1, le=64)
     MAX_RINGTONE_SECONDS: int = Field(60, ge=5, le=300)
     MAX_SONG_MINUTES: int = Field(15, ge=1)
+    YTMUSIC_LYRICS: bool = True  # jobs: lyrics from YouTube Music first (owner, 2026-12-06)
     MAX_INSTRUMENTAL_MINUTES: int = Field(10, ge=1)
     RATE_LIMIT_JOBS_PER_MIN: int = Field(20, ge=1)
     RATE_LIMIT_PER_MIN: int = Field(300, ge=1)

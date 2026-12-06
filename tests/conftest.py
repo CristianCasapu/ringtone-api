@@ -7,7 +7,7 @@ TOKEN = "t" * 32
 def settings(tmp_path):
     from app.config import Settings
 
-    return Settings(API_TOKEN=TOKEN, DATA_DIR=tmp_path / "data", RATE_LIMIT_PER_MIN=5)
+    return Settings(API_TOKEN=TOKEN, DATA_DIR=tmp_path / "data", RATE_LIMIT_PER_MIN=5, YTMUSIC_LYRICS=False)
 
 
 @pytest.fixture

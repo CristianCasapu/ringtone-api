@@ -3,19 +3,20 @@ import json
 import re
 from urllib.parse import quote
 
+import httpx
 import yt_dlp.version
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 
 import app
 from app.auth import require_token
 from app.errors import ApiError, ErrorCode
 from app.i18n import pick_lang, t
-from app.models import Job, JobCreate, RingtoneRequest
+from app.models import Job, JobCreate, Lyrics, RingtoneRequest
 from app.pipeline.audio import cut
 from app.pipeline.download import parse_query
 from app.pipeline.fusion import label_sections
-from app.pipeline.lyrics import split_title
+from app.pipeline.lyrics import lookup_lyrics, split_title
 from app.store import ACTIVE
 
 public = APIRouter(prefix="/api/v1")
@@ -72,6 +73,26 @@ def create_job(
     state.runner.submit(job.id)
     response.headers["Location"] = f"/api/v1/jobs/{job.id}"
     return job
+
+
+@router.get("/lyrics", response_model=Lyrics)
+async def get_lyrics(
+    request: Request,
+    title: str = Query(min_length=1, max_length=200),
+    artist: str | None = Query(None, max_length=200),
+    duration: float | None = Query(None, gt=0, le=3600),
+) -> Lyrics:
+    """Lyrics for a song the client already has (no download): LRCLIB, then Romanian sites."""
+    state = request.app.state
+    http = getattr(getattr(state, "runner", None), "http", None)
+    if http is None:
+        async with httpx.AsyncClient(follow_redirects=True) as tmp:
+            ly = await lookup_lyrics(tmp, state.settings.LRCLIB_URL, artist or None, title.strip(), duration)
+    else:
+        ly = await lookup_lyrics(http, state.settings.LRCLIB_URL, artist or None, title.strip(), duration)
+    if ly.source == "none":
+        raise ApiError(ErrorCode.LYRICS_NOT_FOUND, 404)
+    return ly
 
 
 @router.get("/jobs/{job_id}", response_model=Job)

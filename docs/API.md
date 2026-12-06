@@ -34,6 +34,7 @@ Aplicația decide după `code`, care e stabil. `message` e doar pentru afișat.
 | `TOO_LONG` | 422 | Ringtone peste `MAX_RINGTONE_SECONDS` (implicit 60 s), sau melodie peste `MAX_SONG_MINUTES` (implicit 15 min, apare în job). |
 | `DOWNLOAD_FAILED` | 502 | yt-dlp nu a putut descărca melodia (apare în `job.error`; `details.reason` dă motivul). |
 | `NO_AUDIO` | 404 | Căutarea nu a găsit nimic (apare în `job.error`). |
+| `LYRICS_NOT_FOUND` | 404 | `GET /lyrics`: nicio sursă nu are versurile piesei. |
 | `INTERRUPTED` | — | Serverul a repornit în timpul jobului (apare în `job.error`). Trimite din nou același `query`. |
 | `INTERNAL` | 500 | Eroare neașteptată pe server. |
 
@@ -53,7 +54,7 @@ Erorile din timpul procesării nu vin ca răspuns HTTP. Le găsești în job: `s
 Public, fără token.
 
 ```json
-{ "status": "ok", "version": "0.1.0", "yt_dlp_version": "2026.11.20", "audio_engine": "librosa" }
+{ "status": "ok", "version": "0.2.0", "yt_dlp_version": "2026.11.20", "audio_engine": "librosa" }
 ```
 
 ## POST /api/v1/jobs
@@ -136,6 +137,32 @@ Starea și rezultatul. Exemplu real de job terminat (`Accept-Language: ro`), scu
   - doar din versuri, 0,6–0,9;
   - doar din audio, 0,4–0,5. Prezint-o ca „aproximativ”.
 - `line_ids`: indicii din `lyrics.lines` care cad în secțiune.
+
+## GET /api/v1/lyrics
+Versurile unei melodii pe care clientul o are deja (de exemplu un fișier de pe telefon). Nu descarcă nimic și răspunde direct, fără job, de obicei în 1–5 s.
+
+```bash
+curl -G https://ringtone.example.lan/api/v1/lyrics -H "Authorization: Bearer $TOKEN" \
+  --data-urlencode "artist=Smiley" --data-urlencode "title=Melancolie" --data-urlencode "duration=214"
+```
+
+| Parametru | Tip | Note |
+|---|---|---|
+| `title` | string, 1–200 | obligatoriu |
+| `artist` | string, ≤ 200 | opțional, dar crește mult șansa de potrivire |
+| `duration` | number, 0–3600 | opțional, în secunde; la LRCLIB alege varianta cu durata potrivită (±2 s) |
+
+Sursele se încearcă în ordine:
+1. **LRCLIB**, cu versuri sincronizate (`synced: true`, `lines` cu timpi);
+2. **versuri.org**;
+3. **versmuzica.com**.
+
+Ultimele două au versuri românești ca text simplu: `synced: false`, `lines: []`, `text` și `url`. Un rezultat se acceptă doar dacă artistul și titlul se potrivesc (fără diacritice, prag 0,8). Altfel răspunsul e `404` `LYRICS_NOT_FOUND`, ca să nu primești versurile altei piese.
+
+```json
+{ "source": "versuri_org", "synced": false, "lines": [],
+  "text": "<versul 1>\n<versul 2>\n\n<versul 3>", "url": "https://versuri.org/..." }
+```
 
 ## GET /api/v1/jobs/{job_id}/audio
 Melodia întreagă, `audio/mp4` (AAC). Suportă `Range` (`206 Partial Content`), deci ExoPlayer/MediaPlayer pot derula direct. Dacă jobul nu e `done` → `409` `JOB_NOT_READY`.

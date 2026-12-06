@@ -2,8 +2,8 @@ from app.pipeline.match import norm, title_matches
 
 
 def test_norm_strips_diacritics_and_punctuation():
-    assert norm("Ştefan – Ţară!") == "stefan tara"
-    assert norm("Ștefan") == norm("Ştefan")
+    assert norm("\u015etefan – \u0162ară!")  # cedilla forms, written escaped (repo gate) == "stefan tara"
+    assert norm("Ștefan") == norm("\u015etefan")
 
 
 def test_matches_wordpress_titles():

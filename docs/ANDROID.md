@@ -244,7 +244,34 @@ fun setDefaultRingtone(activity: Activity, uri: Uri) {
 - **Ringtone pentru un contact:** `ContactsContract.Contacts.CUSTOM_RINGTONE` (necesită `WRITE_CONTACTS`).
 - **Notificare sau alarmă:** `TYPE_NOTIFICATION` / `TYPE_ALARM`, cu `IS_NOTIFICATION` / `IS_ALARM` în `MediaStore`.
 
-## 9. Bune practici
+## 9. Versuri pentru un fișier local (`GET /lyrics`)
+Pentru melodiile care sunt deja pe telefon nu trebuie job. Ordinea recomandată:
+1. **Fișierul de lângă melodie:**
+   - `Melodie.lrc` (cu timpi), altfel `Melodie.txt`, cu același nume ca fișierul audio;
+   - dacă există, nu mai întrebi serverul.
+2. **`GET /api/v1/lyrics`:**
+   - `artist` și `title` vin din etichetele fișierului (`MediaMetadataRetriever`) sau din numele lui („Artist - Titlu”);
+   - `duration` e în secunde.
+3. **Salvarea răspunsului lângă melodie:**
+   - `synced == true` → `.lrc`, refăcut din `lines` (`[mm:ss.xx]text`);
+   - altfel → `.txt` cu `text`, scris exact cum vine: un vers pe linie, cu o linie goală între strofe.
+4. **`404 LYRICS_NOT_FOUND`:**
+   - afișezi „Nu am găsit versurile” și butonul „Caută din nou”;
+   - nu salvezi nimic.
+
+```kotlin
+suspend fun lyricsFor(artist: String?, title: String, durationSec: Double?): Lyrics? {
+    val r = http.get("$base/api/v1/lyrics") {
+        parameter("title", title); artist?.let { parameter("artist", it) }
+        durationSec?.let { parameter("duration", it) }
+    }
+    return if (r.status == HttpStatusCode.NotFound) null else r.body()
+}
+```
+
+Când `synced == false`, afișezi `text` exact cum vine, fără să-l reîmparți. Modul karaoke, adică evidențierea și derularea automată, are sens doar când `synced == true`.
+
+## 10. Bune practici
 - **Ștergerea joburilor:** după salvarea ringtone-ului, poți șterge jobul (`DELETE /jobs/{id}`). Oricum expiră după 24 h.
 - **Dedupe:** același link YouTube trimis din nou întoarce imediat jobul existent (`200`), cât timp nu a expirat.
 - **Fără versuri:** `lyrics.source == "none"` înseamnă că secțiunile vin doar din audio. Arată „Versuri indisponibile” și etichetele cu „≈”.

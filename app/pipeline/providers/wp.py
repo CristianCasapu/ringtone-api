@@ -11,14 +11,18 @@ from app.pipeline.match import title_matches
 
 log = logging.getLogger(__name__)
 TIMEOUT = 8.0
-BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+BROWSER_UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+)
 RO_SOURCES = [("versuri_org", "https://versuri.org"), ("versmuzica", "https://versmuzica.com")]
 
 _SKIP_TAGS = {"script", "style", "iframe", "noscript", "h1", "h2", "h3", "h4", "h5", "h6", "fb:like"}
 _VOID = {"br", "img", "hr", "input", "meta", "link"}
 _SKIP_CLASS = re.compile(r"\b(post_st|fcbkbttn_\w+|fb-share-button|perfmatters\S*)\b")
 _TITLE_LINE = re.compile(r"^.{0,120}\b(versuri|lyrics)\s*$", re.I)
-_CREDIT_LINE = re.compile(r"^(versuri|text|muzic[aă]|compozitor|produc[aă]tor|produs de|mix|master|video|regie)\s*:", re.I)
+_CREDIT_LINE = re.compile(
+    r"^(versuri|text|muzic[aă]|compozitor|produc[aă]tor|produs de|mix|master|video|regie)\s*:", re.I
+)
 
 
 class _Text(HTMLParser):

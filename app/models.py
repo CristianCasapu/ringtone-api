@@ -37,9 +37,11 @@ class Meta(BaseModel):
 
 
 class Lyrics(BaseModel):
-    source: Literal["lrclib", "youtube_subs", "none"]
+    source: Literal["lrclib", "versuri_org", "versmuzica", "youtube_subs", "none"]
     synced: bool
     lines: list[LyricLine] = []
+    text: str | None = None  # whole lyrics, one verse per line, blank line between stanzas
+    url: str | None = None  # source page, for plain-text sources
 
 
 class ErrorBody(BaseModel):

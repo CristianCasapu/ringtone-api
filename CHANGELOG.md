@@ -3,6 +3,8 @@
 Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile urmează SemVer. Contractul API se schimbă doar compatibil.
 
 ## [Nepublicat]
+
+## [0.5.0] — 2026-12-06
 ### Adăugat
 - Joburile iau versurile întâi din YouTube Music (`lyrics.source: "ytmusic"`), prin `ytmusicapi` (MIT, fără cont).
   - Ordinea: YouTube Music cu timpi, LRCLIB sincronizat, YouTube Music fără timpi, apoi sursele de până acum.

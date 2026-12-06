@@ -4,6 +4,10 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 
 ## [Nepublicat]
 
+## [0.6.1] — 2026-12-06
+### Reparat
+- `GET /api/v1/parse`: când furnizorul AI atinsese limita de cereri sau nu răspundea, numele fișierului era ținut minte ca necitit până la repornire. Acum se ține minte doar un răspuns real al modelului.
+
 ## [0.6.0] — 2026-12-06
 ### Adăugat
 - `GET /api/v1/meta`: albumul, anul și coperta unei piese fără tag-uri, din YouTube Music sau iTunes, doar când e sigur aceeași piesă (artist, titlu, durată ±15 s).

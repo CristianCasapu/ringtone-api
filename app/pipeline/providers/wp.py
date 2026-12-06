@@ -20,8 +20,11 @@ _SKIP_TAGS = {"script", "style", "iframe", "noscript", "h1", "h2", "h3", "h4", "
 _VOID = {"br", "img", "hr", "input", "meta", "link"}
 _SKIP_CLASS = re.compile(r"\b(post_st|fcbkbttn_\w+|fb-share-button|perfmatters\S*)\b")
 _TITLE_LINE = re.compile(r"^.{0,120}\b(versuri|lyrics)\s*$", re.I)
+_FOOTER_LINE = re.compile(r"^(face parte din album|melodie lansat|lansat[aă]? [iî]n anul)", re.I)
 _CREDIT_LINE = re.compile(
-    r"^(versuri|text|muzic[aă]|compozitor|produc[aă]tor|produs de|mix|master|video|regie)\s*:", re.I
+    r"^((scris|compus|produs)[aă]? de|versuri|text|muzic[aă]|compozitor|produc[aă]tor|mix|master|video|regie)"
+    r"\s*:",
+    re.I,
 )
 
 
@@ -59,7 +62,11 @@ def wp_html_to_text(html: str) -> str:
     p = _Text()
     p.feed(html)
     lines = [" ".join(line.split()) for line in "".join(p.out).split("\n")]
-    lines = [line for line in lines if not (line and (_TITLE_LINE.match(line) or _CREDIT_LINE.match(line)))]
+    lines = [
+        line
+        for line in lines
+        if not (line and (_TITLE_LINE.match(line) or _CREDIT_LINE.match(line) or _FOOTER_LINE.match(line)))
+    ]
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
     return text.strip("\n")
 
@@ -67,22 +74,22 @@ def wp_html_to_text(html: str) -> str:
 async def search_wp(
     client: httpx.AsyncClient, base_url: str, source: str, artist: str | None, title: str
 ) -> Lyrics | None:
-    q = f"{artist} {title}" if artist else title
+    queries = [f"{artist} {title}", title] if artist else [title]
     try:
-        r = await client.get(
-            f"{base_url}/wp-json/wp/v2/posts",
-            params={"search": q, "per_page": 5, "_fields": "title,link,content"},
-            headers={"User-Agent": BROWSER_UA},
-            timeout=TIMEOUT,
-        )
-        if r.status_code != 200:
-            return None
-        posts = r.json()
-        for post in posts:
-            if title_matches(artist, title, post["title"]["rendered"]):
-                text = wp_html_to_text(post["content"]["rendered"])
-                if text:
-                    return Lyrics(source=source, synced=False, lines=[], text=text, url=post.get("link"))
+        for q in queries:
+            r = await client.get(
+                f"{base_url}/wp-json/wp/v2/posts",
+                params={"search": q, "per_page": 20, "_fields": "title,link,content"},
+                headers={"User-Agent": BROWSER_UA},
+                timeout=TIMEOUT,
+            )
+            if r.status_code != 200:
+                return None
+            for post in r.json():
+                if title_matches(artist, title, post["title"]["rendered"]):
+                    text = wp_html_to_text(post["content"]["rendered"])
+                    if text:
+                        return Lyrics(source=source, synced=False, lines=[], text=text, url=post.get("link"))
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
         log.warning("%s lookup failed: %s", source, e)
     return None

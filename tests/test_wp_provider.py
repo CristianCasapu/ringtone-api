@@ -58,3 +58,27 @@ async def test_search_rejects_other_song():
 async def test_search_errors_give_none(resp):
     async with _client(lambda req: resp) as c:
         assert await search_wp(c, "https://versuri.org", "versuri_org", "Smiley", "Melancolie") is None
+
+
+def test_album_footer_is_dropped():
+    text = wp_html_to_text(
+        "<p>versul 1<br>versul 2</p><p>Face parte din albumul: Ceva (2015)<br>"
+        "Melodie lansata in anul 2016<br>Scris de: Cineva / Altcineva</p>"
+    )
+    assert text == "versul 1\nversul 2"
+
+
+@pytest.mark.asyncio
+async def test_falls_back_to_title_only_query():
+    posts = json.loads((FIX / "versuri_org_search.json").read_text())
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.params["search"])
+        if req.url.params["search"] == "Melancolie":
+            return httpx.Response(200, json=posts)
+        return httpx.Response(200, json=[])
+
+    async with _client(handler) as c:
+        lyr = await search_wp(c, "https://versuri.org", "versuri_org", "Smiley", "Melancolie")
+    assert lyr is not None and seen == ["Smiley Melancolie", "Melancolie"]

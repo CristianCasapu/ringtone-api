@@ -3,8 +3,18 @@
 Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile urmează SemVer. Contractul API se schimbă doar compatibil.
 
 ## [Nepublicat]
+
+## [0.6.0] — 2026-12-06
 ### Adăugat
 - `GET /api/v1/meta`: albumul, anul și coperta unei piese fără tag-uri, din YouTube Music sau iTunes, doar când e sigur aceeași piesă (artist, titlu, durată ±15 s).
+- `GET /api/v1/parse`: artistul și titlul din numele unui fișier, citite de un model AI. Furnizorii se încearcă în ordinea DeepSeek, OpenRouter, OpenCode, fiecare doar dacă e pornit, are cheie și credit. La OpenRouter și OpenCode se folosesc doar modele gratuite. Se trimite doar numele, iar răspunsul trebuie să folosească cuvintele lui.
+- `GET /api/v1/ai/status`: care furnizor AI e gata de folosit și, dacă nu e, de ce. Cheile nu apar niciodată.
+- `GET /api/v1/lyrics/versions`: toate variantele de versuri găsite după titlu, cu primele 4 versuri și textul întreg. Variantele artistului cerut apar primele.
+- Logging pe durata probelor (`LOG_LEVEL`, implicit `INFO`): o linie pentru fiecare cerere, plus ce au căutat versurile, metadatele și joburile și de unde a venit răspunsul.
+- Erori noi: `PARSE_NOT_FOUND` și `AI_UNAVAILABLE`.
+
+### Schimbat
+- Negativul se descarcă acum ca **MP3** (`audio/mpeg`). Bitrate-ul e ales după sursă, între 128 și 320 kbps. Volumul se corectează doar când e nevoie. Negativele M4A făcute înainte se pot descărca în continuare până expiră jobul.
 
 ## [0.5.0] — 2026-12-06
 ### Adăugat

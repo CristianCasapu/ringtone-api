@@ -242,7 +242,7 @@ class FileNameAI:
         return body
 
     async def _ask(self, http: httpx.AsyncClient, p: Provider, model: str, name: str) -> Guess | None | str:
-        """A Guess, None (answered but unusable) or "next-provider" (set aside)."""
+        """A Guess, None (answered but unusable), "no-answer" (failed) or "next-provider" (set aside)."""
         headers = {"Authorization": f"Bearer {p.api_key}"} if p.api_key else {}
         start = time.perf_counter()
         try:
@@ -254,7 +254,7 @@ class FileNameAI:
             )
         except httpx.HTTPError as e:
             log.warning("ai: %s/%s failed: %s", p.name, model, e)
-            return None
+            return "no-answer"
         ms = (time.perf_counter() - start) * 1000
         if r.status_code == 402:
             self._pause(p.name, NO_CREDIT_PAUSE_S, "no credit")
@@ -270,7 +270,7 @@ class FileNameAI:
             return "next-provider"
         if r.status_code != 200:
             log.warning("ai: %s/%s HTTP %d in %.0fms", p.name, model, r.status_code, ms)
-            return None
+            return "no-answer"
         try:
             choice = r.json()["choices"][0]
             text = choice["message"]["content"] or ""
@@ -288,7 +288,7 @@ class FileNameAI:
             self._cache.move_to_end(name)
             return self._cache[name]
         found = None
-        tried = False
+        answered = False  # a model really answered (a rate limit or an outage is not an answer)
         for p in self.providers:
             why = p.missing()
             if why:
@@ -300,16 +300,18 @@ class FileNameAI:
             if not await self._has_credit(http, p):
                 continue
             for model in p.models:
-                tried = True
                 got = await self._ask(http, p, model, name)
                 if got == "next-provider":
                     break
+                if got == "no-answer":
+                    continue
+                answered = True
                 if got is not None:
                     found = got
                     break
             if found:
                 break
-        if tried:  # an answer (or "no answer") is kept; "no provider at all" is not, it may come back
+        if answered:  # kept only when a model answered; providers that were away may answer later
             self._cache[name] = found
             if len(self._cache) > CACHE_SIZE:
                 self._cache.popitem(last=False)

@@ -158,3 +158,14 @@ def test_parse_without_any_provider(client, auth):
 @pytest.fixture(autouse=True)
 def _no_real_calls(monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+
+@respx.mock
+async def test_a_rate_limit_is_not_remembered_as_no_answer():
+    route = respx.post("https://oc.test/v1/chat/completions")
+    route.side_effect = [httpx.Response(429), answer("Constantin Enceanu", "Hora ca la Romanati")]
+    ai = FileNameAI([OC])
+    async with httpx.AsyncClient() as http:
+        assert await ai.guess(http, NAME) is None
+        ai._paused.clear()  # the pause is over
+        assert (await ai.guess(http, NAME)).title == "Hora ca la Romanati"

@@ -9,7 +9,7 @@ from app.config import Settings
 from app.errors import ErrorCode
 from app.i18n import t
 from app.models import ErrorBody, Instrumental
-from app.pipeline.audio import to_listen_m4a
+from app.pipeline.audio import bitrate_kbps, to_negative_mp3
 from app.store import JobStore
 
 log = logging.getLogger(__name__)
@@ -47,7 +47,8 @@ async def run_instrumental(
             wav = await asyncio.to_thread(
                 separate, d / "listen.m4a", work, settings.ANALYSIS_THREADS, progress
             )
-            await asyncio.to_thread(to_listen_m4a, wav, d / "instrumental.m4a")
+            source = await asyncio.to_thread(bitrate_kbps, d / "listen.m4a")
+            await asyncio.to_thread(to_negative_mp3, wav, d / "instrumental.mp3", source)
             set_state(status="done", progress=100, error=None)
         except Exception:
             log.exception("instrumental for job %s failed", job_id)

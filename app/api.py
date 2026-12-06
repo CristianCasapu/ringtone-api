@@ -247,9 +247,12 @@ def get_instrumental(job_id: str, request: Request) -> FileResponse:
         raise ApiError(ErrorCode.INSTRUMENTAL_NOT_REQUESTED, 404)
     if inst.status != "done":
         raise ApiError(ErrorCode.JOB_NOT_READY, 409)
-    name = _filename(job, "m4a", "negativ")
+    # MP3 since 2026-12-06; negatives made before that are still M4A until their job expires.
+    d = request.app.state.store.dir(job_id)
+    ext = "mp3" if (d / "instrumental.mp3").exists() else "m4a"
+    name = _filename(job, ext, "negativ")
     return FileResponse(
-        request.app.state.store.dir(job_id) / "instrumental.m4a",
-        media_type="audio/mp4",
+        d / f"instrumental.{ext}",
+        media_type=MEDIA_TYPES[ext],
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
     )

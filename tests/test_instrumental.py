@@ -52,7 +52,7 @@ async def test_separation_goes_queued_separating_done(tmp_path, settings, tone_f
     assert seen == ["separating"]
     assert job.instrumental.status == "done" and job.instrumental.progress == 100
     assert job.links["instrumental"] == f"/api/v1/jobs/{jid}/instrumental"
-    assert (store.dir(jid) / "instrumental.m4a").stat().st_size > 0
+    assert (store.dir(jid) / "instrumental.mp3").stat().st_size > 0
     assert not (store.dir(jid) / "separation").exists()
 
 
@@ -174,6 +174,10 @@ def test_get_instrumental_states(client, auth, done_id, started, tone_file):
     r = client.get(url, headers=auth)
     assert r.status_code == 200 and r.headers["content-type"] == "audio/mp4"
     assert "Artist%20-%20Song%20%28negativ%29.m4a" in r.headers["content-disposition"]
+    shutil.copy(tone_file, store.dir(done_id) / "instrumental.mp3")  # new negatives are MP3 and win
+    r = client.get(url, headers=auth)
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg"
+    assert "Artist%20-%20Song%20%28negativ%29.mp3" in r.headers["content-disposition"]
 
 
 def test_failed_can_be_retried(client, auth, done_id, started):

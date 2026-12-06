@@ -93,3 +93,81 @@ def cut(
     args += ["-ar", "44100", *CODECS[fmt], str(dst)]
     run_ffmpeg(args)
     return dst
+
+
+# Negatives (owner, 2026-12-06): MP3 between 128 and 320 kbps, loudness fixed only when really needed.
+MP3_RATES = (128, 160, 192, 224, 256, 320)
+TARGET_I, TARGET_TP = -14.0, -1.5  # same target as the ringtones' "normalize"
+
+
+def mp3_rate(source_kbps: float | None) -> int:
+    """The smallest standard MP3 rate that keeps the source's quality.
+
+    The source is usually AAC from YouTube, which MP3 needs ~25% more bits to match; unknown means 192."""
+    if not source_kbps:
+        return 192
+    want = source_kbps * 1.25
+    return next((r for r in MP3_RATES if r >= want), MP3_RATES[-1])
+
+
+def bitrate_kbps(path: Path) -> float | None:
+    out = run_ffmpeg(
+        ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=bit_rate:format=bit_rate",
+         "-of", "json", str(path)],
+        timeout=60,
+        binary="ffprobe",
+    )  # fmt: skip
+    data = json.loads(out)
+    for v in [
+        *(s.get("bit_rate") for s in data.get("streams") or []),
+        (data.get("format") or {}).get("bit_rate"),
+    ]:
+        if v and str(v).isdigit():
+            return int(v) / 1000
+    return None
+
+
+def loudness(path: Path) -> dict:
+    """EBU R128 measurement (ffmpeg loudnorm, first pass).
+
+    Returns input_i (LUFS), input_tp (dBTP), input_lra and input_thresh."""
+    with tempfile.TemporaryFile("w+") as err:
+        p = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-nostdin", "-i", str(path), "-vn",
+             "-af", f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:print_format=json", "-f", "null", "-"],
+            stdout=subprocess.DEVNULL, stderr=err, text=True, timeout=300,
+        )  # fmt: skip
+        err.seek(0)
+        text = err.read()
+    if p.returncode != 0 or "{" not in text:
+        raise ApiError(ErrorCode.INTERNAL, 500)
+    data = json.loads(text[text.rindex("{") : text.rindex("}") + 1])
+    return {k: float(data[k]) for k in ("input_i", "input_tp", "input_lra", "input_thresh")}
+
+
+def needs_normalizing(m: dict) -> bool:
+    """Only when really needed: peaks at the edge of clipping, or far quieter / louder than usual music."""
+    return m["input_tp"] > -1.0 or m["input_i"] < -20.0 or m["input_i"] > -9.0
+
+
+def to_negative_mp3(src: Path, dst: Path, source_kbps: float | None) -> tuple[int, bool]:
+    """Encode the separated instrumental; returns (kbps, normalized)."""
+    rate = mp3_rate(source_kbps)
+    m = loudness(src)
+    norm = needs_normalizing(m)
+    args = ["-y", "-i", str(src), "-vn"]
+    if norm:  # second loudnorm pass with the measured values: accurate and linear when possible
+        args += ["-af", (
+            f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+            f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:linear=true"
+        )]  # fmt: skip
+    args += ["-ar", "44100", "-c:a", "libmp3lame", "-b:a", f"{rate}k", str(dst)]
+    run_ffmpeg(args)
+    log.info(
+        "negative mp3 %dk, loudness %.1f LUFS / %.1f dBTP, normalized=%s",
+        rate,
+        m["input_i"],
+        m["input_tp"],
+        norm,
+    )
+    return rate, norm

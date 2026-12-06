@@ -61,6 +61,23 @@ Exemplele folosesc Kotlin, Retrofit 2, OkHttp, kotlinx.serialization, coroutines
     val source: String,            // "ytmusic" | "itunes"
 )
 
+@Serializable data class SongGuess(  // GET /parse (AI)
+    val artist: String? = null,
+    val title: String,
+    val source: String = "ai",
+    val provider: String,          // "deepseek" | "openrouter" | "opencode"
+    val model: String,
+)
+
+@Serializable data class AiProvider( // GET /ai/status, pentru diagnostic
+    val provider: String,
+    val enabled: Boolean,
+    val has_key: Boolean,
+    val models: List<String>,
+    val usable: Boolean,
+    val reason: String? = null,    // disabled | no API key | no models | paused | no credit
+)
+
 @Serializable data class Section(
     val id: String,
     val kind: String,              // intro | verse | pre_chorus | chorus | bridge | instrumental | outro
@@ -302,7 +319,7 @@ Pentru piesele fără tag-uri, cu aceiași parametri ca `/lyrics`. `404` `META_N
 Fluxul pentru „Creează negativ” dintr-un link YouTube sau YouTube Music:
 1. `POST /jobs` cu linkul, apoi polling (secțiunea 4) până la `done`.
 2. `POST /jobs/{id}/instrumental`, apoi polling pe `GET /jobs/{id}` până când `instrumental.status` devine `done` sau `failed`. Durează minute, nu secunde, așa că polling-ul se face rar: 3–5 s, cu backoff până la 15 s. Arăți progresul din `instrumental.progress`.
-3. `GET /jobs/{id}/instrumental` se salvează atomic (fișier temporar, apoi redenumire) ca `<Artist> - <Titlu> (negativ).m4a`. Versurile jobului (`lyrics`) se scriu lângă fișier ca `.lrc` sau `.txt`, la fel ca în secțiunea 9.
+3. `GET /jobs/{id}/instrumental` se salvează atomic (fișier temporar, apoi redenumire) cu numele din `Content-Disposition`: `<Artist> - <Titlu> (negativ).mp3` (MP3 de la 2026-12-06; joburile mai vechi pot da încă `.m4a`). Versurile jobului (`lyrics`) se scriu lângă fișier ca `.lrc` sau `.txt`, la fel ca în secțiunea 9.
 
 Dacă linkul a mai fost cerut, `POST /jobs` întoarce jobul existent (`200`). Dacă și negativul există deja, `POST .../instrumental` răspunde `200` și poți descărca imediat.
 

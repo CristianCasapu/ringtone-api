@@ -24,6 +24,21 @@ class Settings(BaseSettings):
     RATE_LIMIT_PER_MIN: int = Field(300, ge=1)
     LRCLIB_URL: str = "https://lrclib.net"
     AUDIO_ENGINE: str = "librosa"
+    # AI for file names the app cannot split (owner, 2026-12-06): providers in this order, each only when
+    # enabled, with the API key it needs and with credit. OpenRouter and OpenCode: free models only.
+    LLM_PROVIDER_ORDER: str = "deepseek,openrouter,opencode"
+    LLM_TIMEOUT_S: float = Field(20, gt=0, le=120)
+    DEEPSEEK_ENABLED: bool = True
+    DEEPSEEK_API_KEY: str | None = None
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+    DEEPSEEK_MODELS: str = "deepseek-flash"
+    OPENROUTER_ENABLED: bool = True
+    OPENROUTER_API_KEY: str | None = None
+    OPENROUTER_MODELS: str = "google/gemma-4-26b-a4b-it:free,dots-studio/dots-3-note-preview:free"
+    OPENCODE_ENABLED: bool = True
+    OPENCODE_API_KEY: str | None = None  # the free models answer without one
+    OPENCODE_BASE_URL: str = "https://opencode.ai/inference/openai/v1"
+    OPENCODE_MODELS: str = "deepseek-v4.1-flash-free,glm-5.3-flash-free"
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"  # trial period: INFO (owner, 2026-12-06)
 
 

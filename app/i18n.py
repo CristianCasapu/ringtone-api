@@ -13,6 +13,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error.JOB_NOT_FOUND": "Jobul nu există sau a expirat.",
         "error.LYRICS_NOT_FOUND": "Nu am găsit versurile acestei melodii.",
         "error.META_NOT_FOUND": "Nu am găsit albumul și coperta acestei melodii.",
+        "error.PARSE_NOT_FOUND": "Nu am putut citi artistul și titlul din numele fișierului.",
+        "error.AI_UNAVAILABLE": "Niciun serviciu AI nu e disponibil acum (oprit, fără cheie sau credit).",
         "error.JOB_NOT_READY": "Jobul nu este încă gata.",
         "error.INSTRUMENTAL_NOT_REQUESTED": (
             "Negativul nu a fost cerut pentru această piesă sau nu a reușit; cere-l din nou."
@@ -39,6 +41,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error.JOB_NOT_FOUND": "Job not found or expired.",
         "error.LYRICS_NOT_FOUND": "Lyrics not found for this song.",
         "error.META_NOT_FOUND": "Album and cover not found for this song.",
+        "error.PARSE_NOT_FOUND": "Could not read the artist and title from the file name.",
+        "error.AI_UNAVAILABLE": "No AI service is available now (disabled, no key or no credit).",
         "error.JOB_NOT_READY": "Job is not ready yet.",
         "error.INSTRUMENTAL_NOT_REQUESTED": (
             "No instrumental was requested for this song, or it failed; request it again."

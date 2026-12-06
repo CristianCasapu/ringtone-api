@@ -38,6 +38,15 @@ curl http://localhost:8790/api/v1/health
 | `MAX_RINGTONE_SECONDS` | 60 | durata maximă a unui ringtone |
 | `MAX_SONG_MINUTES` | 15 | durata maximă a unei melodii |
 | `RATE_LIMIT_JOBS_PER_MIN` / `RATE_LIMIT_PER_MIN` | 20 / 300 | limitele pe token |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` sau `ERROR`; la `DEBUG` apar și sursele încercate și cererile ieșite |
+| `LLM_PROVIDER_ORDER` | `deepseek,openrouter,opencode` | ordinea furnizorilor AI pentru `GET /parse` |
+| `DEEPSEEK_ENABLED` / `DEEPSEEK_API_KEY` | `true` / — | DeepSeek (plătit, cu credit verificat); fără cheie e sărit |
+| `DEEPSEEK_MODELS` | `deepseek-flash` | modelele, în ordine, separate prin virgulă |
+| `OPENROUTER_ENABLED` / `OPENROUTER_API_KEY` | `true` / — | OpenRouter, doar modele gratuite (`:free`); fără cheie e sărit |
+| `OPENROUTER_MODELS` | `google/gemma-4-26b-a4b-it:free,dots-studio/dots-3-note-preview:free` | |
+| `OPENCODE_ENABLED` / `OPENCODE_API_KEY` | `true` / — | OpenCode Zen, doar modele gratuite (`-free`, `big-pickle`); merge și fără cheie |
+| `OPENCODE_MODELS` | `deepseek-v4.1-flash-free,glm-5.3-flash-free` | |
+| `LLM_TIMEOUT_S` | 20 | cât se așteaptă un răspuns AI |
 
 ## Dezvoltare
 Testele rulează într-un container care are ffmpeg:

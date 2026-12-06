@@ -45,6 +45,25 @@ class Lyrics(BaseModel):
     diacritics_restored: bool = False  # true when missing Romanian diacritics were added automatically
 
 
+class SongGuess(BaseModel):
+    """GET /parse: artist and title an AI read from a file name the app's rules could not split."""
+
+    artist: str | None = None
+    title: str
+    source: Literal["ai"] = "ai"
+    provider: str
+    model: str
+
+
+class AiProvider(BaseModel):
+    provider: str
+    enabled: bool
+    has_key: bool
+    models: list[str]
+    usable: bool
+    reason: str | None = None  # disabled | no API key | no models | paused | no credit
+
+
 class SongMeta(BaseModel):
     """GET /meta: what a tagless song is missing, from YouTube Music or iTunes."""
 

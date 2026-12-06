@@ -14,6 +14,7 @@ from app.auth import RateLimiter
 from app.cleanup import sweep
 from app.config import Settings
 from app.errors import install_error_handlers
+from app.pipeline.ai import FileNameAI, providers_from
 from app.runner import Runner
 from app.store import JobStore
 
@@ -52,6 +53,7 @@ def create_app(settings: Settings, use_processes: bool = True) -> FastAPI:
     api.state.limiter = RateLimiter(settings.RATE_LIMIT_PER_MIN)
     api.state.jobs_limiter = RateLimiter(settings.RATE_LIMIT_JOBS_PER_MIN)
     api.state.store = store
+    api.state.ai = FileNameAI(providers_from(settings), settings.LLM_TIMEOUT_S)
     install_error_handlers(api)
     logs.install(api)
 
@@ -78,6 +80,8 @@ def main() -> None:
         raise SystemExit(2) from None
     logs.setup(settings.LOG_LEVEL)
     log.info("ringtone-api %s, log level %s", app_pkg.__version__, settings.LOG_LEVEL)
+    for p in providers_from(settings):
+        log.info("ai: %s %s, models %s", p.name, p.missing() or "ready", ",".join(p.models) or "-")
     import uvicorn
 
     # Our middleware logs each request with its duration; uvicorn's access log would repeat it.

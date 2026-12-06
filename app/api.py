@@ -13,7 +13,7 @@ import app
 from app.auth import require_token
 from app.errors import ApiError, ErrorCode
 from app.i18n import pick_lang, t
-from app.models import Instrumental, Job, JobCreate, Lyrics, RingtoneRequest, SongMeta
+from app.models import AiProvider, Instrumental, Job, JobCreate, Lyrics, RingtoneRequest, SongGuess, SongMeta
 from app.pipeline.audio import cut
 from app.pipeline.download import parse_query
 from app.pipeline.fusion import label_sections
@@ -148,6 +148,33 @@ async def get_meta(
         bool(found.cover_url),
     )
     return found
+
+
+async def _with_http(request: Request, use):
+    http = getattr(getattr(request.app.state, "runner", None), "http", None)
+    if http is not None:
+        return await use(http)
+    async with httpx.AsyncClient(follow_redirects=True) as tmp:
+        return await use(tmp)
+
+
+@router.get("/parse", response_model=SongGuess)
+async def parse_name(request: Request, name: str = Query(min_length=1, max_length=300)) -> SongGuess:
+    """Artist and title from a file name, by an AI: for the names the app's own rules could not split."""
+    ai = request.app.state.ai
+    if not ai.any_usable:
+        raise ApiError(ErrorCode.AI_UNAVAILABLE, 503)
+    found = await _with_http(request, lambda http: ai.guess(http, name))
+    if found is None:
+        raise ApiError(ErrorCode.PARSE_NOT_FOUND, 404)
+    return SongGuess(artist=found.artist, title=found.title, provider=found.provider, model=found.model)
+
+
+@router.get("/ai/status", response_model=list[AiProvider])
+async def ai_status(request: Request) -> list[AiProvider]:
+    """Which AI providers would be used, in order, and why not (never the keys)."""
+    ai = request.app.state.ai
+    return [AiProvider(**p) for p in await _with_http(request, ai.status)]
 
 
 @router.get("/jobs/{job_id}", response_model=Job)

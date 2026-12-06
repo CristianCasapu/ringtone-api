@@ -36,6 +36,8 @@ Aplicația decide după `code`, care e stabil. `message` e doar pentru afișat.
 | `NO_AUDIO` | 404 | Căutarea nu a găsit nimic (apare în `job.error`). |
 | `LYRICS_NOT_FOUND` | 404 | `GET /lyrics`: nicio sursă nu are versurile piesei. |
 | `META_NOT_FOUND` | 404 | `GET /meta`: nici YouTube Music, nici iTunes nu au piesa (sau nu sigur aceeași). |
+| `PARSE_NOT_FOUND` | 404 | `GET /parse`: AI-ul nu a putut citi artistul și titlul (sau a răspuns cu cuvinte care nu sunt în nume). |
+| `AI_UNAVAILABLE` | 503 | `GET /parse`: niciun furnizor AI nu poate fi folosit (oprit, fără cheie, fără credit sau limitat). |
 | `INSTRUMENTAL_NOT_REQUESTED` | 404 | `GET /jobs/{id}/instrumental`: negativul nu a fost cerut sau nu a reușit; îl ceri din nou cu `POST`. |
 | `INTERRUPTED` | — | Serverul a repornit în timpul jobului (apare în `job.error`). Trimite din nou același `query`. |
 | `INTERNAL` | 500 | Eroare neașteptată pe server. |
@@ -188,6 +190,21 @@ Răspuns `200`:
 - `cover_url`: imagine pătrată publică (544 px sau 600 px), descărcată direct de client; poate lipsi (`null`).
 - `year`, `album`: pot lipsi (`null`).
 
+## GET /api/v1/parse
+Artistul și titlul din numele unui fișier, citite de un model AI. E pentru numele pe care regulile aplicației nu le pot despărți (fără „ - ”, cu artistul lipit de titlu, inversate). Se trimite la furnizor **doar numele**.
+
+Parametru: `name` (obligatoriu, 1–300), numele fișierului cu sau fără extensie.
+
+Furnizorii se încearcă în ordinea `LLM_PROVIDER_ORDER` (implicit `deepseek,openrouter,opencode`). Unul e folosit doar dacă e pornit (`*_ENABLED`), are cheia de care are nevoie (`DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`; OpenCode merge și fără) și are credit: la DeepSeek se verifică `/user/balance`, iar un răspuns `402` (fără credit) sau `429` (limită) pune furnizorul deoparte o vreme (`Retry-After`, altfel 60 s; la `402` o oră). La OpenRouter și OpenCode se folosesc **doar modele gratuite** (`:free`, `-free`, `big-pickle`). Răspunsul e acceptat doar dacă artistul și titlul sunt luate din cuvintele numelui (modelul nu are voie să inventeze). Răspunsurile se țin în memorie.
+
+```json
+{"artist": "Constantin Enceanu", "title": "Hora ca la Romanati", "source": "ai", "provider": "deepseek", "model": "deepseek-flash"}
+```
+`artist` poate fi `null`. Fără niciun furnizor disponibil: `503` `AI_UNAVAILABLE`; fără un răspuns bun: `404` `PARSE_NOT_FOUND`.
+
+## GET /api/v1/ai/status
+Diagnostic: furnizorii AI în ordinea în care s-ar încerca, fiecare cu `enabled`, `has_key` (fără cheia însăși), `models`, `usable` și `reason` (`disabled`, `no API key`, `no models`, `paused`, `no credit`).
+
 ## GET /api/v1/jobs/{job_id}/audio
 Melodia întreagă, `audio/mp4` (AAC). Suportă `Range` (`206 Partial Content`), deci ExoPlayer/MediaPlayer pot derula direct. Dacă jobul nu e `done` → `409` `JOB_NOT_READY`.
 
@@ -239,7 +256,7 @@ Pornește **negativul**: piesa fără voce, separată cu Demucs (`htdemucs`, dou
 `instrumental.status` poate fi `queued`, `separating`, `done` sau `failed`. Când e `failed`, `instrumental.error` are forma erorilor de mai sus. Piesa însăși rămâne `done` și utilizabilă. La gata, `links.instrumental` apare în job. La repornirea serverului, o separare în curs devine `failed` cu `INTERRUPTED`.
 
 ## GET /api/v1/jobs/{job_id}/instrumental
-Negativul, `audio/mp4` (AAC), cu `Content-Disposition: attachment; filename*=UTF-8''Artist%20-%20Titlu%20(negativ).m4a`. Suportă `Range`.
+Negativul, `audio/mpeg` (MP3), cu `Content-Disposition: attachment; filename*=UTF-8''Artist%20-%20Titlu%20(negativ).mp3`. Suportă `Range`. Rata e aleasă după sursă, între 128 și 320 kbps (cea mai mică rată MP3 standard de cel puțin 1,25 × rata sursei; necunoscută: 192). Tăria sunetului se măsoară (EBU R128) și se corectează la -14 LUFS / -1,5 dBTP doar dacă vârfurile trec de -1 dBTP sau tăria e sub -20 ori peste -9 LUFS. Negativele făcute înainte de 2026-12-06 rămân `audio/mp4` (`.m4a`) până expiră jobul.
 
 - Separarea încă rulează → `409` `JOB_NOT_READY`.
 - Negativul nu a fost cerut sau a eșuat → `404` `INSTRUMENTAL_NOT_REQUESTED`.

@@ -9,6 +9,7 @@ import httpx
 
 import app
 from app.models import Lyrics, Meta
+from app.pipeline.diacritics import fix_text
 from app.pipeline.lrc import parse_json3, parse_lrc, parse_vtt
 from app.pipeline.providers.versuri_ro import search_versuri_ro
 from app.pipeline.providers.wp import RO_SOURCES, search_wp
@@ -84,6 +85,21 @@ def _text(lines) -> str:
     return "\n".join(line.text for line in lines)
 
 
+def _clean(ly: Lyrics) -> Lyrics:
+    """Correct Romanian diacritics in the text and in every synced line, in one pass."""
+    if ly.lines:
+        fixed, restored = fix_text("\n".join(x.text for x in ly.lines))
+        parts = fixed.split("\n")
+        if len(parts) != len(ly.lines):  # a line text with a newline in it: leave it all as is
+            return ly
+        lines = [x.model_copy(update={"text": t}) for x, t in zip(ly.lines, parts, strict=True)]
+        return ly.model_copy(update={"lines": lines, "text": fixed, "diacritics_restored": restored})
+    if ly.text:
+        fixed, restored = fix_text(ly.text)
+        return ly.model_copy(update={"text": fixed, "diacritics_restored": restored})
+    return ly
+
+
 async def lookup_lyrics(
     client: httpx.AsyncClient,
     lrclib_url: str,
@@ -92,7 +108,20 @@ async def lookup_lyrics(
     duration: float | None,
     subtitles: Subtitles | Callable[[], Awaitable[Subtitles]] = None,
 ) -> Lyrics:
-    """LRCLIB (synced), then the Romanian sites (plain text), then YouTube subtitles (jobs only)."""
+    """LRCLIB (synced), then the Romanian sites (plain text), then YouTube subtitles (jobs only).
+
+    The result always comes with Romanian diacritics corrected (see app.pipeline.diacritics)."""
+    return _clean(await _lookup(client, lrclib_url, artist, title, duration, subtitles))
+
+
+async def _lookup(
+    client: httpx.AsyncClient,
+    lrclib_url: str,
+    artist: str | None,
+    title: str,
+    duration: float | None,
+    subtitles: Subtitles | Callable[[], Awaitable[Subtitles]] = None,
+) -> Lyrics:
     try:
         found = await _lrclib(artist, title, duration, client, lrclib_url.rstrip("/"))
     except (httpx.HTTPError, ValueError) as e:

@@ -42,6 +42,7 @@ class Lyrics(BaseModel):
     lines: list[LyricLine] = []
     text: str | None = None  # whole lyrics, one verse per line, blank line between stanzas
     url: str | None = None  # source page, for plain-text sources
+    diacritics_restored: bool = False  # true when missing Romanian diacritics were added automatically
 
 
 class ErrorBody(BaseModel):

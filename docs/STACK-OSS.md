@@ -28,6 +28,12 @@
 |---|---|---|---|
 | ffmpeg (pachetul Debian) | GPL-2.0-or-later | Program separat, nemodificat, apelat ca proces (agregare, nu legare). Sursa e disponibilă din Debian. Alternativa e un build LGPL static. | aprobată de proprietar, 2026-12-05 (D-0008) |
 
+
+## Date incluse
+| Ce | Licență | Cum îl folosim | Stare |
+|---|---|---|---|
+| `app/data/ro_words.tsv`, derivat din FrequencyWords (Hermit Dave, OpenSubtitles 2018, `ro_full.txt`) | CC-BY-SA-4.0 | Fișier de date separat, pentru restaurarea diacriticelor; licența și atribuirea sunt în `app/data/README.md`. Fișierul derivat păstrează CC-BY-SA; codul rămâne MIT. | adăugat 2026-12-06 |
+
 ## Excluse
 - `mutagen` (GPL-2.0-or-later), adus de `yt-dlp[default]`: eliminat; dependențele yt-dlp sunt declarate explicit, fără extra `default`.
 - `allin1` / NATTEN: nu se instalează pe Python 3.13 (D-0006).

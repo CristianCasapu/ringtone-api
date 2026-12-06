@@ -49,6 +49,7 @@ Exemplele folosesc Kotlin, Retrofit 2, OkHttp, kotlinx.serialization, coroutines
     val lines: List<LyricLine> = emptyList(),
     val text: String? = null,      // tot textul, un vers pe linie, linie goală între strofe
     val url: String? = null,       // pagina sursă (doar la sursele fără timpi)
+    val diacritics_restored: Boolean = false, // diacritice adăugate automat: arată o notă discretă
 )
 
 @Serializable data class Section(
@@ -269,7 +270,14 @@ suspend fun lyricsFor(artist: String?, title: String, durationSec: Double?): Lyr
 }
 ```
 
-Când `synced == false`, afișezi `text` exact cum vine, fără să-l reîmparți. Modul karaoke, adică evidențierea și derularea automată, are sens doar când `synced == true`.
+Când `synced == false`, afișezi `text` exact cum vine, fără să-l reîmparți.
+
+Diacriticele vin deja corectate de server:
+- caracterele stricate sunt reparate;
+- s și t cu sedilă devin ș și ț;
+- cele lipsă sunt adăugate, doar unde nu există dubii.
+
+Când `diacritics_restored == true`, poți afișa discret „diacritice adăugate automat”. Pentru fișierele `.lrc`/`.txt` vechi, scrise de alte programe, aplici local doar înlocuirea formelor cu sedilă (U+015F, U+0163, U+015E, U+0162) cu ș, ț, Ș, Ț și a lui ã (U+00E3) cu ă. Butonul „Caută din nou” aduce varianta corectată de server. Modul karaoke, adică evidențierea și derularea automată, are sens doar când `synced == true`.
 
 ## 10. Bune practici
 - **Ștergerea joburilor:** după salvarea ringtone-ului, poți șterge jobul (`DELETE /jobs/{id}`). Oricum expiră după 24 h.

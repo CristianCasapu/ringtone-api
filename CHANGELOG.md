@@ -4,6 +4,11 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 
 ## [Nepublicat]
 
+## [0.3.0] — 2026-12-06
+### Adăugat
+- Versurile vin cu diacritice românești corecte: caracterele stricate de codare se repară, formele cu sedilă devin forme cu virgulă, iar diacriticele lipsă se adaugă din dicționar, doar fără ambiguitate și doar la textele românești. Câmp nou: `lyrics.diacritics_restored`.
+- Date: `app/data/ro_words.tsv` (CC-BY-SA-4.0, derivat din FrequencyWords/OpenSubtitles).
+
 ## [0.2.0] — 2026-12-06
 ### Adăugat
 - `GET /api/v1/lyrics?artist=&title=&duration=`: versurile unei melodii pe care clientul o are deja, fără descărcare. Eroare nouă: `LYRICS_NOT_FOUND`.

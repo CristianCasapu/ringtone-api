@@ -54,7 +54,7 @@ Erorile din timpul procesării nu vin ca răspuns HTTP. Le găsești în job: `s
 Public, fără token.
 
 ```json
-{ "status": "ok", "version": "0.2.0", "yt_dlp_version": "2026.11.20", "audio_engine": "librosa" }
+{ "status": "ok", "version": "0.3.0", "yt_dlp_version": "2026.11.20", "audio_engine": "librosa" }
 ```
 
 ## POST /api/v1/jobs
@@ -122,6 +122,11 @@ Starea și rezultatul. Exemplu real de job terminat (`Accept-Language: ro`), scu
 - `lyrics.source`: `lrclib` (versuri sincronizate), `versuri_org`, `versmuzica` sau `versuri_ro` (versuri românești, text fără timpi: `synced: false`, `lines: []`), `youtube_subs` (subtitrări YouTube) sau `none` (fără versuri; `synced: false`, `lines: []`).
 - `lyrics.text`: tot textul, câte un vers pe linie, cu o linie goală între strofe. Lipsește doar la `none`.
 - `lyrics.url`: pagina de unde vine textul, la sursele fără timpi.
+- **Diacriticele** se corectează în `text` și în `lines[].text`, la toate sursele:
+  - caracterele stricate de codare sunt reparate (`Ã®` → `î`);
+  - formele cu sedilă devin forme cu virgulă (s și t cu sedilă devin ș și ț, iar a cu tildă devine ă);
+  - diacriticele lipsă se adaugă din dicționar, doar pentru cuvintele fără ambiguitate („esti” → „ești”, dar „fata” rămâne „fata”) și doar în textele românești fără diacritice.
+- `lyrics.diacritics_restored`: `true` când s-au adăugat diacritice.
 - `lyrics.lines[]`: fiecare rând are `start`, `end` (secunde) și `text`, sortate după `start`.
 
 **Câmpurile secțiunilor (`sections[]`):** secțiunile sunt sortate, nu se suprapun și acoperă exact intervalul `[0, meta.duration]`.

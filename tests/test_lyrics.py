@@ -164,3 +164,33 @@ async def test_versuri_ro_after_wordpress_sites_miss(monkeypatch):
     async with httpx.AsyncClient() as c:
         ly = await lookup_lyrics(c, URL, "Holograf", "Acasa", None)
     assert ly.source == "versuri_ro" and ly.text == "versul 1"
+
+
+@respx.mock
+async def test_romanian_text_gets_diacritics(monkeypatch):
+    from app.models import Lyrics
+
+    async def fake(_client, artist, title):
+        return Lyrics(
+            source="versuri_ro", synced=False, text="Esti tot ce mai am\nSi stiu ca nu esti aici", url="u"
+        )
+
+    monkeypatch.setattr(lyrics_mod, "VERSURI_RO", True)
+    monkeypatch.setattr(lyrics_mod, "search_versuri_ro", fake)
+    respx.get(f"{URL}/api/get").respond(404)
+    respx.get(f"{URL}/api/search").respond(200, json=[])
+    async with httpx.AsyncClient() as c:
+        ly = await lookup_lyrics(c, URL, "Holograf", "Esti tot ce mai am", None)
+    assert ly.text == "Ești tot ce mai am\nȘi știu ca nu ești aici" and ly.diacritics_restored
+
+
+@respx.mock
+async def test_synced_lines_get_diacritics_too():
+    respx.get(f"{URL}/api/get").respond(
+        200,
+        json={"duration": 200, "syncedLyrics": "[00:01.00]Esti tu si nu stiu\n[00:05.00]Iti spun ca esti"},
+    )
+    async with httpx.AsyncClient() as c:
+        ly = await lookup_lyrics(c, URL, "A", "B", 200.0)
+    assert [x.text for x in ly.lines] == ["Ești tu și nu știu", "Îți spun ca ești"]
+    assert ly.text == "Ești tu și nu știu\nÎți spun ca ești" and ly.diacritics_restored

@@ -3,6 +3,8 @@
 Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile urmează SemVer. Contractul API se schimbă doar compatibil.
 
 ## [Nepublicat]
+### Adăugat
+- `GET /api/v1/meta`: albumul, anul și coperta unei piese fără tag-uri, din YouTube Music sau iTunes, doar când e sigur aceeași piesă (artist, titlu, durată ±15 s).
 
 ## [0.5.0] — 2026-12-06
 ### Adăugat

@@ -12,6 +12,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error.VALIDATION": "Date de intrare invalide: {detail}",
         "error.JOB_NOT_FOUND": "Jobul nu există sau a expirat.",
         "error.LYRICS_NOT_FOUND": "Nu am găsit versurile acestei melodii.",
+        "error.META_NOT_FOUND": "Nu am găsit albumul și coperta acestei melodii.",
         "error.JOB_NOT_READY": "Jobul nu este încă gata.",
         "error.INSTRUMENTAL_NOT_REQUESTED": (
             "Negativul nu a fost cerut pentru această piesă sau nu a reușit; cere-l din nou."
@@ -37,6 +38,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "error.VALIDATION": "Invalid input: {detail}",
         "error.JOB_NOT_FOUND": "Job not found or expired.",
         "error.LYRICS_NOT_FOUND": "Lyrics not found for this song.",
+        "error.META_NOT_FOUND": "Album and cover not found for this song.",
         "error.JOB_NOT_READY": "Job is not ready yet.",
         "error.INSTRUMENTAL_NOT_REQUESTED": (
             "No instrumental was requested for this song, or it failed; request it again."

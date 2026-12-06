@@ -12,11 +12,12 @@ import app
 from app.auth import require_token
 from app.errors import ApiError, ErrorCode
 from app.i18n import pick_lang, t
-from app.models import Instrumental, Job, JobCreate, Lyrics, RingtoneRequest
+from app.models import Instrumental, Job, JobCreate, Lyrics, RingtoneRequest, SongMeta
 from app.pipeline.audio import cut
 from app.pipeline.download import parse_query
 from app.pipeline.fusion import label_sections
 from app.pipeline.lyrics import lookup_lyrics, split_title
+from app.pipeline.meta import lookup_meta, search_ytmusic
 from app.store import ACTIVE
 
 public = APIRouter(prefix="/api/v1")
@@ -102,6 +103,27 @@ async def get_lyrics(
     if ly.source == "none":
         raise ApiError(ErrorCode.LYRICS_NOT_FOUND, 404)
     return ly
+
+
+@router.get("/meta", response_model=SongMeta)
+async def get_meta(
+    request: Request,
+    title: str = Query(min_length=1, max_length=200),
+    artist: str | None = Query(None, max_length=200),
+    duration: float | None = Query(None, gt=0, le=3600),
+) -> SongMeta:
+    """Album, year and cover for a song the client already has: YouTube Music, then iTunes."""
+    state = request.app.state
+    ytm = search_ytmusic if state.settings.YTMUSIC_LYRICS else None
+    http = getattr(getattr(state, "runner", None), "http", None)
+    if http is None:
+        async with httpx.AsyncClient(follow_redirects=True) as tmp:
+            found = await lookup_meta(tmp, artist or None, title.strip(), duration, ytm_search=ytm)
+    else:
+        found = await lookup_meta(http, artist or None, title.strip(), duration, ytm_search=ytm)
+    if found is None:
+        raise ApiError(ErrorCode.META_NOT_FOUND, 404)
+    return found
 
 
 @router.get("/jobs/{job_id}", response_model=Job)

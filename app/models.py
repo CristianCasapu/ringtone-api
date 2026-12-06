@@ -45,6 +45,17 @@ class Lyrics(BaseModel):
     diacritics_restored: bool = False  # true when missing Romanian diacritics were added automatically
 
 
+class SongMeta(BaseModel):
+    """GET /meta: what a tagless song is missing, from YouTube Music or iTunes."""
+
+    title: str
+    artist: str | None = None
+    album: str | None = None
+    year: int | None = None
+    cover_url: str | None = None  # a square picture (544 px or 600 px), public, no key needed
+    source: Literal["ytmusic", "itunes"]
+
+
 class ErrorBody(BaseModel):
     code: str
     message: str

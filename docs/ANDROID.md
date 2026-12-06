@@ -52,6 +52,15 @@ Exemplele folosesc Kotlin, Retrofit 2, OkHttp, kotlinx.serialization, coroutines
     val diacritics_restored: Boolean = false, // diacritice adăugate automat: arată o notă discretă
 )
 
+@Serializable data class SongMeta(   // GET /meta
+    val title: String,
+    val artist: String? = null,
+    val album: String? = null,
+    val year: Int? = null,
+    val cover_url: String? = null, // imagine publică, o descarci direct
+    val source: String,            // "ytmusic" | "itunes"
+)
+
 @Serializable data class Section(
     val id: String,
     val kind: String,              // intro | verse | pre_chorus | chorus | bridge | instrumental | outro
@@ -285,6 +294,9 @@ Diacriticele vin deja corectate de server:
 - cele lipsă sunt adăugate, doar unde nu există dubii.
 
 Când `diacritics_restored == true`, poți afișa discret „diacritice adăugate automat”. Pentru fișierele `.lrc`/`.txt` vechi, scrise de alte programe, aplici local doar înlocuirea formelor cu sedilă (U+015F, U+0163, U+015E, U+0162) cu ș, ț, Ș, Ț și a lui ã (U+00E3) cu ă. Butonul „Caută din nou” aduce varianta corectată de server. Modul karaoke, adică evidențierea și derularea automată, are sens doar când `synced == true`.
+
+## 9a. Albumul și coperta (`GET /meta`)
+Pentru piesele fără tag-uri, cu aceiași parametri ca `/lyrics`. `404` `META_NOT_FOUND` înseamnă că nu se știe sigur: nu completezi nimic. Coperta (`cover_url`) o descarci direct și o păstrezi local; fișierul audio rămâne neatins.
 
 ## 9b. Negativul: piesa fără voce (`POST/GET /jobs/{id}/instrumental`)
 Fluxul pentru „Creează negativ” dintr-un link YouTube sau YouTube Music:

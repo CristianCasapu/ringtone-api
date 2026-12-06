@@ -34,7 +34,7 @@ def test_every_error_code_documented(api_md):
 @pytest.mark.parametrize(
     "model",
     [models.Job, models.Section, models.Meta, models.Lyrics, models.LyricLine, models.ErrorBody,
-     models.RingtoneRequest, models.JobCreate, models.Instrumental],
+     models.RingtoneRequest, models.JobCreate, models.Instrumental, models.SongMeta],
 )  # fmt: skip
 def test_every_field_in_android_models(model, android_md):
     for name in model.model_fields:

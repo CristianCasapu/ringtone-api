@@ -35,6 +35,7 @@ Aplicația decide după `code`, care e stabil. `message` e doar pentru afișat.
 | `DOWNLOAD_FAILED` | 502 | yt-dlp nu a putut descărca melodia (apare în `job.error`; `details.reason` dă motivul). |
 | `NO_AUDIO` | 404 | Căutarea nu a găsit nimic (apare în `job.error`). |
 | `LYRICS_NOT_FOUND` | 404 | `GET /lyrics`: nicio sursă nu are versurile piesei. |
+| `META_NOT_FOUND` | 404 | `GET /meta`: nici YouTube Music, nici iTunes nu au piesa (sau nu sigur aceeași). |
 | `INSTRUMENTAL_NOT_REQUESTED` | 404 | `GET /jobs/{id}/instrumental`: negativul nu a fost cerut sau nu a reușit; îl ceri din nou cu `POST`. |
 | `INTERRUPTED` | — | Serverul a repornit în timpul jobului (apare în `job.error`). Trimite din nou același `query`. |
 | `INTERNAL` | 500 | Eroare neașteptată pe server. |
@@ -170,6 +171,22 @@ Ultimele trei au versuri românești ca text simplu: `synced: false`, `lines: []
 { "source": "versuri_org", "synced": false, "lines": [],
   "text": "<versul 1>\n<versul 2>\n\n<versul 3>", "url": "https://versuri.org/..." }
 ```
+
+## GET /api/v1/meta
+Albumul, anul și coperta pentru o piesă pe care clientul o are deja (fără descărcare). E pentru fișierele fără tag-uri.
+
+Parametri: `title` (obligatoriu, ≤ 200), `artist` (opțional, ≤ 200), `duration` (secunde, opțional, ≤ 3600).
+
+Sursele, în ordine: YouTube Music (`ytmusicapi`), apoi iTunes Search API. Niciuna nu cere cont sau cheie. Un rezultat se acceptă doar dacă titlul se potrivește și, când sunt date, artistul (fără diacritice, prag 0,8) și durata (±15 s). Dintre potriviri se alege cea cu durata cea mai apropiată. Altfel răspunsul e `404` `META_NOT_FOUND`, ca să nu primești coperta altei piese.
+
+Răspuns `200`:
+```json
+{"title": "Ochii tăi", "artist": "Holograf", "album": "Undeva departe", "year": null,
+ "cover_url": "https://lh3.googleusercontent.com/...=w544-h544-l90-rj", "source": "ytmusic"}
+```
+- `source`: `ytmusic` sau `itunes`.
+- `cover_url`: imagine pătrată publică (544 px sau 600 px), descărcată direct de client; poate lipsi (`null`).
+- `year`, `album`: pot lipsi (`null`).
 
 ## GET /api/v1/jobs/{job_id}/audio
 Melodia întreagă, `audio/mp4` (AAC). Suportă `Range` (`206 Partial Content`), deci ExoPlayer/MediaPlayer pot derula direct. Dacă jobul nu e `done` → `409` `JOB_NOT_READY`.

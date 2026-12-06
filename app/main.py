@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 
 import app as app_pkg
-from app.api import public, router
+from app.api import public, root, router
 from app.auth import RateLimiter
 from app.cleanup import sweep
 from app.config import Settings
@@ -61,6 +61,7 @@ def create_app(settings: Settings, use_processes: bool = True) -> FastAPI:
             response.headers["X-RateLimit-Remaining"] = str(remaining)
         return response
 
+    api.include_router(root)
     api.include_router(public)
     api.include_router(router)
     return api

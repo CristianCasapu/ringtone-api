@@ -51,3 +51,4 @@ def _no_romanian_sites(monkeypatch):
     import app.pipeline.lyrics as lyrics_mod
 
     monkeypatch.setattr(lyrics_mod, "RO_SOURCES", [])
+    monkeypatch.setattr(lyrics_mod, "VERSURI_RO", False)

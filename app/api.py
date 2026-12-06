@@ -6,7 +6,7 @@ from urllib.parse import quote
 import httpx
 import yt_dlp.version
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 import app
 from app.auth import require_token
@@ -24,6 +24,15 @@ router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
 
 MEDIA_TYPES = {"m4a": "audio/mp4", "mp3": "audio/mpeg", "ogg": "audio/ogg"}
 EDGE_TOLERANCE = 0.05  # s past the end still accepted (duration rounding)
+
+
+root = APIRouter()
+
+
+@root.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    """A browser opening the bare address lands on the API docs instead of a 404."""
+    return RedirectResponse("/docs")
 
 
 @public.get("/health")

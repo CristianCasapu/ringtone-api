@@ -27,3 +27,15 @@ async def test_live_romanian_sources(source, artist, title):
         ly = await search_wp(c, base, source, artist, title)
     assert ly and ly.source == source and len(ly.text.splitlines()) > 8
     print(ly.url, "\n", ly.text[:120].replace("\n", " | "))
+
+
+@pytest.mark.live
+async def test_live_versuri_ro():
+    import httpx
+
+    from app.pipeline.providers.versuri_ro import search_versuri_ro
+
+    async with httpx.AsyncClient(follow_redirects=True) as c:
+        ly = await search_versuri_ro(c, "Holograf", "Acasa")
+    assert ly and ly.source == "versuri_ro" and len(ly.text.splitlines()) > 8
+    print(ly.url, len(ly.text.splitlines()), "lines")

@@ -119,7 +119,7 @@ Starea și rezultatul. Exemplu real de job terminat (`Accept-Language: ro`), scu
 
 **Câmpurile jobului:**
 - `meta.duration` e durata reală a fișierului, în secunde. `artist` și `track` vin doar pentru piesele recunoscute de YouTube Music; altfel afișezi `title`.
-- `lyrics.source`: `lrclib` (versuri sincronizate), `versuri_org` sau `versmuzica` (versuri românești, text fără timpi: `synced: false`, `lines: []`), `youtube_subs` (subtitrări YouTube) sau `none` (fără versuri; `synced: false`, `lines: []`).
+- `lyrics.source`: `lrclib` (versuri sincronizate), `versuri_org`, `versmuzica` sau `versuri_ro` (versuri românești, text fără timpi: `synced: false`, `lines: []`), `youtube_subs` (subtitrări YouTube) sau `none` (fără versuri; `synced: false`, `lines: []`).
 - `lyrics.text`: tot textul, câte un vers pe linie, cu o linie goală între strofe. Lipsește doar la `none`.
 - `lyrics.url`: pagina de unde vine textul, la sursele fără timpi.
 - `lyrics.lines[]`: fiecare rând are `start`, `end` (secunde) și `text`, sortate după `start`.
@@ -155,9 +155,10 @@ curl -G https://ringtone.example.lan/api/v1/lyrics -H "Authorization: Bearer $TO
 Sursele se încearcă în ordine:
 1. **LRCLIB**, cu versuri sincronizate (`synced: true`, `lines` cu timpi);
 2. **versuri.org**;
-3. **versmuzica.com**.
+3. **versmuzica.com**;
+4. **versuri.ro**, doar când `artist` e dat (căutarea merge prin pagina artistului).
 
-Ultimele două au versuri românești ca text simplu: `synced: false`, `lines: []`, `text` și `url`. Un rezultat se acceptă doar dacă artistul și titlul se potrivesc (fără diacritice, prag 0,8). Altfel răspunsul e `404` `LYRICS_NOT_FOUND`, ca să nu primești versurile altei piese.
+Ultimele trei au versuri românești ca text simplu: `synced: false`, `lines: []`, `text` și `url`. Un rezultat se acceptă doar dacă artistul și titlul se potrivesc (fără diacritice, prag 0,8). Altfel răspunsul e `404` `LYRICS_NOT_FOUND`, ca să nu primești versurile altei piese.
 
 ```json
 { "source": "versuri_org", "synced": false, "lines": [],

@@ -144,3 +144,23 @@ async def test_lookup_without_duration_takes_first_synced():
     async with httpx.AsyncClient() as c:
         ly = await lookup_lyrics(c, URL, "Artist", "Song", None)
     assert ly.source == "lrclib" and len(ly.lines) == 2
+
+
+@respx.mock
+async def test_versuri_ro_after_wordpress_sites_miss(monkeypatch):
+    from app.models import Lyrics
+
+    async def fake(_client, artist, title):
+        return (
+            Lyrics(source="versuri_ro", synced=False, text="versul 1", url="u")
+            if artist == "Holograf"
+            else None
+        )
+
+    monkeypatch.setattr(lyrics_mod, "VERSURI_RO", True)
+    monkeypatch.setattr(lyrics_mod, "search_versuri_ro", fake)
+    respx.get(f"{URL}/api/get").respond(404)
+    respx.get(f"{URL}/api/search").respond(200, json=[])
+    async with httpx.AsyncClient() as c:
+        ly = await lookup_lyrics(c, URL, "Holograf", "Acasa", None)
+    assert ly.source == "versuri_ro" and ly.text == "versul 1"

@@ -7,8 +7,9 @@ Formatul: [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/). Versiunile u
 ## [0.2.0] — 2026-12-06
 ### Adăugat
 - `GET /api/v1/lyrics?artist=&title=&duration=`: versurile unei melodii pe care clientul o are deja, fără descărcare. Eroare nouă: `LYRICS_NOT_FOUND`.
-- Versuri românești din versuri.org și versmuzica.com (text fără timpi), încercate după LRCLIB, atât la `/lyrics`, cât și la joburi.
-- Câmpuri noi în `lyrics`: `text` (tot textul, un vers pe linie) și `url` (pagina sursă). Surse noi: `versuri_org`, `versmuzica`.
+- Versuri românești din versuri.org, versmuzica.com și versuri.ro (text fără timpi), încercate după LRCLIB, atât la `/lyrics`, cât și la joburi.
+- Câmpuri noi în `lyrics`: `text` (tot textul, un vers pe linie) și `url` (pagina sursă). Surse noi: `versuri_org`, `versmuzica`, `versuri_ro`.
+- Adresa `/` duce acum la documentația `/docs`, în loc de 404.
 
 ## [0.1.0] — 2026-12-05
 ### Adăugat

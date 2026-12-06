@@ -16,3 +16,8 @@ def test_main_refuses_without_token(monkeypatch):
     with pytest.raises(SystemExit) as e:
         main.main()
     assert e.value.code == 2
+
+
+def test_root_redirects_to_docs(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307) and r.headers["location"] == "/docs"

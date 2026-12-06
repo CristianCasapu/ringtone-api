@@ -10,7 +10,10 @@ import httpx
 import app
 from app.models import Lyrics, Meta
 from app.pipeline.lrc import parse_json3, parse_lrc, parse_vtt
+from app.pipeline.providers.versuri_ro import search_versuri_ro
 from app.pipeline.providers.wp import RO_SOURCES, search_wp
+
+VERSURI_RO = True  # tests switch it off; no test touches the real site
 
 log = logging.getLogger(__name__)
 DURATION_TOLERANCE = 2.0
@@ -101,6 +104,10 @@ async def lookup_lyrics(
             return Lyrics(source="lrclib", synced=True, lines=lines, text=_text(lines))
     for source, base in RO_SOURCES:
         ly = await search_wp(client, base, source, artist, title)
+        if ly:
+            return ly
+    if VERSURI_RO:
+        ly = await search_versuri_ro(client, artist, title)
         if ly:
             return ly
     if duration is not None:

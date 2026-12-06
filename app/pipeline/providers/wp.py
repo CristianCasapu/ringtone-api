@@ -18,7 +18,7 @@ RO_SOURCES = [("versuri_org", "https://versuri.org"), ("versmuzica", "https://ve
 
 _SKIP_TAGS = {"script", "style", "iframe", "noscript", "h1", "h2", "h3", "h4", "h5", "h6", "fb:like"}
 _VOID = {"br", "img", "hr", "input", "meta", "link"}
-_SKIP_CLASS = re.compile(r"\b(post_st|fcbkbttn_\w+|fb-share-button|perfmatters\S*)\b")
+_SKIP_CLASS = re.compile(r"\b(post_st|innerads|adsdiv|fcbkbttn_\w+|fb-share-button|perfmatters\S*)\b")
 _TITLE_LINE = re.compile(r"^.{0,120}\b(versuri|lyrics)\s*$", re.I)
 _FOOTER_LINE = re.compile(r"^(face parte din album|melodie lansat|lansat[aă]? [iî]n anul)", re.I)
 _CREDIT_LINE = re.compile(

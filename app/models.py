@@ -45,6 +45,17 @@ class Lyrics(BaseModel):
     diacritics_restored: bool = False  # true when missing Romanian diacritics were added automatically
 
 
+class LyricsVersion(BaseModel):
+    """One of the versions GET /lyrics/versions found; the client previews it and saves the one chosen."""
+
+    id: str
+    artist: str | None = None  # who sings this version, as the source names it
+    title: str | None = None
+    same_artist: bool = False  # the artist asked for (when given) sings this version
+    preview: str  # the first four lines
+    lyrics: Lyrics
+
+
 class SongGuess(BaseModel):
     """GET /parse: artist and title an AI read from a file name the app's rules could not split."""
 

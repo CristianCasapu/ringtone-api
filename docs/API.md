@@ -34,7 +34,7 @@ Aplicația decide după `code`, care e stabil. `message` e doar pentru afișat.
 | `TOO_LONG` | 422 | Ringtone peste `MAX_RINGTONE_SECONDS` (implicit 60 s), sau melodie peste `MAX_SONG_MINUTES` (implicit 15 min, apare în job), sau negativ cerut pentru o piesă peste `MAX_INSTRUMENTAL_MINUTES` (implicit 10 min). |
 | `DOWNLOAD_FAILED` | 502 | yt-dlp nu a putut descărca melodia (apare în `job.error`; `details.reason` dă motivul). |
 | `NO_AUDIO` | 404 | Căutarea nu a găsit nimic (apare în `job.error`). |
-| `LYRICS_NOT_FOUND` | 404 | `GET /lyrics`: nicio sursă nu are versurile piesei. |
+| `LYRICS_NOT_FOUND` | 404 | `GET /lyrics` sau `GET /lyrics/versions`: nicio sursă nu are versurile piesei. |
 | `META_NOT_FOUND` | 404 | `GET /meta`: nici YouTube Music, nici iTunes nu au piesa (sau nu sigur aceeași). |
 | `PARSE_NOT_FOUND` | 404 | `GET /parse`: AI-ul nu a putut citi artistul și titlul (sau a răspuns cu cuvinte care nu sunt în nume). |
 | `AI_UNAVAILABLE` | 503 | `GET /parse`: niciun furnizor AI nu poate fi folosit (oprit, fără cheie, fără credit sau limitat). |
@@ -172,6 +172,20 @@ Ultimele trei au versuri românești ca text simplu: `synced: false`, `lines: []
 ```json
 { "source": "versuri_org", "synced": false, "lines": [],
   "text": "<versul 1>\n<versul 2>\n\n<versul 3>", "url": "https://versuri.org/..." }
+```
+
+## GET /api/v1/lyrics/versions
+Toate variantele de versuri găsite pentru un **titlu**. Un negativ e cântat des de altcineva decât artistul originalului, așa că se caută după titlu, iar `artist` (opțional) doar pune primele variantele acelui artist. Clientul le arată cu `preview` și o salvează pe cea aleasă (`lyrics` vine întreg, fără altă cerere).
+
+Parametri: `title` (obligatoriu, ≤ 200), `artist` (opțional, ≤ 200), `duration` (opțional, secunde, ≤ 3600; la egalitate urcă variantele cu durata potrivită ±3 s).
+
+Surse, căutate în paralel: LRCLIB (sincronizate sau text simplu), versuri.org, versmuzica.com și, când e dat `artist`, versuri.ro. Cel mult 4 variante pe sursă și 12 în total; textele identice apar o singură dată. Ordinea: întâi artistul cerut, apoi cele sincronizate, apoi cele cu durata potrivită. Fără nicio variantă: `404` `LYRICS_NOT_FOUND`.
+
+```json
+[{"id": "1", "artist": "Cargo", "title": "Daca ploaia s-ar opri", "same_artist": true,
+  "preview": "<versul 1>\n<versul 2>\n<versul 3>\n<versul 4>",
+  "lyrics": {"source": "lrclib", "synced": true, "lines": [{"start": 12.3, "end": 15.0, "text": "<versul 1>"}],
+             "text": "<versul 1>\n...", "url": null, "diacritics_restored": false}}]
 ```
 
 ## GET /api/v1/meta

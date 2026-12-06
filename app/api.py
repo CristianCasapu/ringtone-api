@@ -13,12 +13,23 @@ import app
 from app.auth import require_token
 from app.errors import ApiError, ErrorCode
 from app.i18n import pick_lang, t
-from app.models import AiProvider, Instrumental, Job, JobCreate, Lyrics, RingtoneRequest, SongGuess, SongMeta
+from app.models import (
+    AiProvider,
+    Instrumental,
+    Job,
+    JobCreate,
+    Lyrics,
+    LyricsVersion,
+    RingtoneRequest,
+    SongGuess,
+    SongMeta,
+)
 from app.pipeline.audio import cut
 from app.pipeline.download import parse_query
 from app.pipeline.fusion import label_sections
 from app.pipeline.lyrics import lookup_lyrics, split_title
 from app.pipeline.meta import lookup_meta, search_ytmusic
+from app.pipeline.versions import lyrics_versions
 from app.store import ACTIVE
 
 public = APIRouter(prefix="/api/v1")
@@ -114,6 +125,23 @@ async def get_lyrics(
     if ly.source == "none":
         raise ApiError(ErrorCode.LYRICS_NOT_FOUND, 404)
     return ly
+
+
+@router.get("/lyrics/versions", response_model=list[LyricsVersion])
+async def get_lyrics_versions(
+    request: Request,
+    title: str = Query(min_length=1, max_length=200),
+    artist: str | None = Query(None, max_length=200),
+    duration: float | None = Query(None, gt=0, le=3600),
+) -> list[LyricsVersion]:
+    """Every version of the lyrics, found by title; the artist (if any) only puts its own versions first."""
+    url = request.app.state.settings.LRCLIB_URL
+    found = await _with_http(
+        request, lambda http: lyrics_versions(http, url, artist or None, title.strip(), duration)
+    )
+    if not found:
+        raise ApiError(ErrorCode.LYRICS_NOT_FOUND, 404)
+    return found
 
 
 @router.get("/meta", response_model=SongMeta)

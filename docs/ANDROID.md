@@ -61,6 +61,15 @@ Exemplele folosesc Kotlin, Retrofit 2, OkHttp, kotlinx.serialization, coroutines
     val source: String,            // "ytmusic" | "itunes"
 )
 
+@Serializable data class LyricsVersion( // GET /lyrics/versions
+    val id: String,
+    val artist: String? = null,    // cine cântă varianta asta, cum o numește sursa
+    val title: String? = null,
+    val same_artist: Boolean = false, // e artistul cerut
+    val preview: String,           // primele 4 versuri
+    val lyrics: Lyrics,            // versurile întregi: se salvează direct, fără altă cerere
+)
+
 @Serializable data class SongGuess(  // GET /parse (AI)
     val artist: String? = null,
     val title: String,

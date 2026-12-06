@@ -40,3 +40,14 @@ def test_structure_and_punctuation_are_kept():
 def test_english_song_without_stopwords_on_a_line_is_left_alone():
     text = "Pain\nIn darkness\nSecond chances\nBeliever"
     assert fix_text(text) == (text, False)
+
+
+def test_clean_correct_lyrics_are_returned_untouched():
+    # Cererea proprietarului: versurile deja corecte se sanitizează, dar nu se corectează nimic.
+    text = (
+        "Ăsta-i cântecul de-acasă, „dragă” — îți spun\n"
+        "\n"
+        "ÎNTR-O ZI ȘTIU CĂ VOI ÎNȚELEGE\n"
+        "Țara mea, pâine și sare; ce-a fost și ce-ți rămâne"
+    )
+    assert fix_text(text) == (text, False)
